@@ -11,7 +11,7 @@ import {
 import type { ApprovalDomain } from "../identity/approval.js";
 import type { ApprovalNonceStore } from "../identity/nonce-store.js";
 import { GatewayRequestSchema } from "./request-schema.js";
-import { MandateSchema } from "./mandate-schema.js";
+import { MandateSchema } from "../mandates/mandate-schema.js";
 
 export interface AuthenticatedAgent {
   agentId: string;
