@@ -109,19 +109,61 @@ export function verifyAndConsumeLifecycleAuthorization(params: {
   nowMs: number;
   nonceStore: ApprovalNonceStore;
 }): LifecycleAuthorizationResult {
+  if (!params || typeof params !== "object") {
+    return {
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    };
+  }
+
+  const domainInput: unknown = params.domain;
+
+  if (
+    !domainInput ||
+    typeof domainInput !== "object" ||
+    Array.isArray(domainInput)
+  ) {
+    return {
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    };
+  }
+
+  const domainFields = domainInput as Record<string, unknown>;
+
+  const validDomain =
+    typeof domainFields.name === "string" &&
+    domainFields.name.trim().length > 0 &&
+    typeof domainFields.version === "string" &&
+    domainFields.version.trim().length > 0 &&
+    typeof domainFields.chainId === "number" &&
+    Number.isSafeInteger(domainFields.chainId) &&
+    domainFields.chainId > 0 &&
+    (
+      domainFields.verifyingContract === undefined ||
+      (
+        typeof domainFields.verifyingContract === "string" &&
+        isAddress(domainFields.verifyingContract)
+      )
+    );
+
   const authorization = parseLifecycleAuthorization(
     params.authorization
   );
 
   if (
     !authorization ||
+    !validDomain ||
+    typeof params.expectedOwnerAddress !== "string" ||
     !isAddress(params.expectedOwnerAddress) ||
+    typeof params.expectedMandateId !== "string" ||
+    !params.expectedMandateId.trim() ||
+    typeof params.expectedMandateHash !== "string" ||
+    !/^0x[0-9a-fA-F]{64}$/.test(params.expectedMandateHash) ||
     !Number.isSafeInteger(params.nowMs) ||
-    !Number.isSafeInteger(params.domain.chainId) ||
-    params.domain.chainId <= 0 ||
-    !params.domain.name.trim() ||
-    !params.domain.version.trim() ||
-    !/^0x[0-9a-fA-F]{64}$/.test(params.expectedMandateHash)
+    params.nowMs < 0 ||
+    !params.nonceStore ||
+    typeof params.nonceStore.consume !== "function"
   ) {
     return {
       valid: false,

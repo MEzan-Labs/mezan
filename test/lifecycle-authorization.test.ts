@@ -246,4 +246,82 @@ describe("Mandate lifecycle authorization", () => {
       reason: "LIFECYCLE_SIGNER_MISMATCH",
     });
   });
+
+  it("rejects a malformed EIP-712 domain name", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      domain: { ...domain, name: "   " },
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
+  it("rejects a malformed EIP-712 domain version", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      domain: { ...domain, version: 123 } as never,
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
+  it("rejects an invalid chain ID", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      domain: { ...domain, chainId: 0 },
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
+  it("rejects an invalid verifying contract", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      domain: { ...domain, verifyingContract: "not-an-address" },
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
+  it("rejects an invalid expected owner address", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      expectedOwnerAddress: "not-an-address",
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
+  it("rejects a negative clock value", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      nowMs: -1,
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
+  it("rejects a missing nonce store", async () => {
+    const authorization = await sign();
+
+    expect(verify(authorization, {
+      nonceStore: null as unknown as ApprovalNonceStore,
+    })).toMatchObject({
+      valid: false,
+      reason: "INVALID_LIFECYCLE_AUTHORIZATION",
+    });
+  });
+
 });
