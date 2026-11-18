@@ -224,3 +224,83 @@ describe("Integrated approval service", () => {
     }
   });
 });
+
+  it("rejects null approval without consuming a nonce", withStore((store) => {
+    const result = verifyAndConsumeApproval({
+      approval: null,
+      expectedOwnerAddress: owner.address,
+      domain,
+      expected,
+      nowMs: NOW,
+      nonceStore: store
+    });
+
+    expect(result).toEqual({
+      valid: false,
+      reason: "INVALID_APPROVAL_INPUT"
+    });
+
+    expect(store.consume({
+      chainId: domain.chainId,
+      ownerAddress: owner.address,
+      nonce: 1n,
+      consumedAt: NOW
+    })).toBe("CONSUMED");
+  }));
+
+  it("rejects malformed approval fields without consuming a nonce", withStore((store) => {
+    const malformed = {
+      ...baseApproval,
+      expiresAt: "not-a-timestamp"
+    };
+
+    const result = verifyAndConsumeApproval({
+      approval: malformed,
+      expectedOwnerAddress: owner.address,
+      domain,
+      expected,
+      nowMs: NOW,
+      nonceStore: store
+    });
+
+    expect(result).toEqual({
+      valid: false,
+      reason: "INVALID_APPROVAL_INPUT"
+    });
+
+    expect(store.consume({
+      chainId: domain.chainId,
+      ownerAddress: owner.address,
+      nonce: 1n,
+      consumedAt: NOW
+    })).toBe("CONSUMED");
+  }));
+
+  it("rejects unexpected approval properties without consuming a nonce", withStore((store) => {
+    const malformed = {
+      ...baseApproval,
+      signature: "0x1234",
+      admin: true
+    };
+
+    const result = verifyAndConsumeApproval({
+      approval: malformed,
+      expectedOwnerAddress: owner.address,
+      domain,
+      expected,
+      nowMs: NOW,
+      nonceStore: store
+    });
+
+    expect(result).toEqual({
+      valid: false,
+      reason: "INVALID_APPROVAL_INPUT"
+    });
+
+    expect(store.consume({
+      chainId: domain.chainId,
+      ownerAddress: owner.address,
+      nonce: 1n,
+      consumedAt: NOW
+    })).toBe("CONSUMED");
+  }));

@@ -185,3 +185,107 @@ describe("Approval nonce store", () => {
     });
   });
 });
+
+  it("allows exactly one winner under concurrent nonce consumption", async () => {
+    const { Worker } = await import("node:worker_threads");
+
+    await new Promise<void>((resolve, reject) => {
+      const directory = mkdtempSync(
+        join(tmpdir(), "harbor-race-")
+      );
+
+      const path = join(directory, "test.db");
+      const store = new ApprovalNonceStore(path);
+
+      const workerCount = 4;
+      const sharedBuffer = new SharedArrayBuffer(4);
+      const workers: InstanceType<typeof Worker>[] = [];
+
+      const results: string[] = [];
+      let readyCount = 0;
+      let finishedCount = 0;
+      let settled = false;
+
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+
+        Promise.all(
+          workers.map(worker => worker.terminate())
+        ).then(() => {
+          try {
+            store.close();
+            rmSync(directory, { recursive: true, force: true });
+          } catch (cleanupError) {
+            if (!error) error = cleanupError as Error;
+          }
+
+          if (error) reject(error);
+          else resolve();
+        });
+      };
+
+      for (let i = 0; i < workerCount; i++) {
+        const worker = new Worker(
+          new URL("./nonce-worker.mjs", import.meta.url),
+          {
+            workerData: {
+              databasePath: path,
+              ownerAddress: owner,
+              sharedBuffer
+            }
+          }
+        );
+
+        workers.push(worker);
+
+        worker.on("message", (message: string) => {
+          if (message === "READY") {
+            readyCount++;
+
+            if (readyCount === workerCount) {
+              Atomics.store(
+                new Int32Array(sharedBuffer),
+                0,
+                1
+              );
+
+              Atomics.notify(
+                new Int32Array(sharedBuffer),
+                0,
+                workerCount
+              );
+            }
+
+            return;
+          }
+
+          if (message.startsWith("ERROR:")) {
+            finish(new Error(message));
+            return;
+          }
+
+          results.push(message);
+          finishedCount++;
+
+          if (finishedCount === workerCount) {
+            try {
+              expect(results.filter(
+                result => result === "CONSUMED"
+              )).toHaveLength(1);
+
+              expect(results.filter(
+                result => result === "ALREADY_CONSUMED"
+              )).toHaveLength(workerCount - 1);
+
+              finish();
+            } catch (error) {
+              finish(error as Error);
+            }
+          }
+        });
+
+        worker.on("error", error => finish(error instanceof Error ? error : new Error(String(error))));
+      }
+    });
+  });
