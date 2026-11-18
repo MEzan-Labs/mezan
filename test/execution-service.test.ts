@@ -1,0 +1,170 @@
+import { describe, expect, it, vi } from "vitest";
+import type { Mandate } from "../src/core/authorization.js";
+import {
+  executeGatewayAction,
+  type ExecutionDependencies,
+} from "../src/gateway/execution-service.js";
+
+const mandate: Mandate = {
+  id: "mandate-001",
+  ownerAddress: "0x0000000000000000000000000000000000000001",
+  agentId: "agent-001",
+  allowedActions: ["github.repo.read"],
+  deniedActions: [],
+  allowedResources: ["repo:owner/project"],
+  requiresApprovalActions: [],
+  expiresAt: 2_000_000_000_000,
+  revoked: false,
+};
+
+const request = {
+  mandateId: mandate.id,
+  action: "github.repo.read",
+  resource: "repo:owner/project",
+};
+
+function makeDependencies(
+  overrides: Record<string, unknown> = {},
+) {
+  return {
+    getMandate: vi.fn().mockResolvedValue(mandate),
+    getRevocationState: vi.fn().mockResolvedValue(false),
+    approvalDomain: {
+      name: "Test",
+      version: "1",
+      chainId: 31337,
+    },
+    nonceStore: {} as never,
+    now: () => 1_900_000_000_000,
+    executeAction: vi.fn().mockResolvedValue({
+      success: true,
+      data: "test-result",
+    }),
+    ...overrides,
+  } as ExecutionDependencies;
+}
+
+describe("Gateway execution service", () => {
+  it("executes an authorized action", async () => {
+    const dependencies = makeDependencies();
+
+    const result = await executeGatewayAction({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies,
+    });
+
+    expect(result).toEqual({
+      status: "EXECUTED",
+      result: {
+        success: true,
+        data: "test-result",
+      },
+    });
+
+    expect(dependencies.getRevocationState).toHaveBeenCalledTimes(2);
+    expect(dependencies.executeAction).toHaveBeenCalledTimes(1);
+  });
+
+  it("never calls the adapter when policy denies the request", async () => {
+    const dependencies = makeDependencies();
+
+    const result = await executeGatewayAction({
+      request,
+      authenticatedAgent: { agentId: "attacker-agent" },
+      dependencies,
+    });
+
+    expect(result).toEqual({
+      status: "DENIED",
+      reason: "AGENT_MISMATCH",
+    });
+
+    expect(dependencies.executeAction).not.toHaveBeenCalled();
+  });
+
+  it("denies execution if the mandate is revoked at the final check", async () => {
+    const dependencies = makeDependencies({
+      getRevocationState: vi.fn()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true),
+    });
+
+    const result = await executeGatewayAction({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies,
+    });
+
+    expect(result).toEqual({
+      status: "DENIED",
+      reason: "MANDATE_REVOKED",
+    });
+
+    expect(dependencies.getRevocationState).toHaveBeenCalledTimes(2);
+    expect(dependencies.executeAction).not.toHaveBeenCalled();
+  });
+
+  it("fails closed if the final revocation check throws", async () => {
+    const dependencies = makeDependencies({
+      getRevocationState: vi.fn()
+        .mockResolvedValueOnce(false)
+        .mockRejectedValueOnce(new Error("RPC unavailable")),
+    });
+
+    const result = await executeGatewayAction({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies,
+    });
+
+    expect(result).toEqual({
+      status: "DENIED",
+      reason: "FINAL_REVOCATION_CHECK_FAILED",
+    });
+
+    expect(dependencies.executeAction).not.toHaveBeenCalled();
+  });
+
+  it("fails closed if the final revocation response is invalid", async () => {
+    const dependencies = makeDependencies({
+      getRevocationState: vi.fn()
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce("false"),
+    });
+
+    const result = await executeGatewayAction({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies,
+    });
+
+    expect(result).toEqual({
+      status: "DENIED",
+      reason: "INVALID_FINAL_REVOCATION_STATE",
+    });
+
+    expect(dependencies.executeAction).not.toHaveBeenCalled();
+  });
+
+  it("reports adapter failures without claiming execution succeeded", async () => {
+    const dependencies = makeDependencies({
+      executeAction: vi.fn().mockRejectedValue(
+        new Error("External API unavailable"),
+      ),
+    });
+
+    const result = await executeGatewayAction({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies,
+    });
+
+    expect(result).toEqual({
+      status: "FAILED",
+      reason: "ACTION_EXECUTION_FAILED",
+    });
+
+    expect(dependencies.executeAction).toHaveBeenCalledTimes(1);
+  });
+});

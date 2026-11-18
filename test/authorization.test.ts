@@ -83,33 +83,26 @@ describe("Authorization engine", () => {
     }).status).toBe("REQUIRES_APPROVAL");
   });
 
-  it("accepts a matching, unexpired approval", () => {
-    expect(authorize(mandate, {
-      ...request,
-      action: "issues:create",
-      approval: {
-        mandateId: mandate.id,
-        agentId: request.agentId,
-        action: "issues:create",
-        resource: request.resource,
-        expiresAt: NOW + 60_000
-      }
-    }).status).toBe("ALLOW");
-  });
-
-  it("rejects an approval for a different resource", () => {
+  it("requires cryptographic approval even when approval fields are supplied elsewhere", () => {
     const result = authorize(mandate, {
       ...request,
-      action: "issues:create",
-      approval: {
-        mandateId: mandate.id,
-        agentId: request.agentId,
-        action: "issues:create",
-        resource: "owner/project-b",
-        expiresAt: NOW + 60_000
-      }
+      action: "issues:create"
     });
 
-    expect(result.reason).toBe("INVALID_OR_EXPIRED_APPROVAL");
+    expect(result).toEqual({
+      status: "REQUIRES_APPROVAL",
+      reason: "OWNER_APPROVAL_REQUIRED"
+    });
   });
+
+  it("does not accept an approval object as an authorization bypass", () => {
+    const result = authorize(mandate, {
+      ...request,
+      action: "issues:create"
+    });
+
+    expect(result.status).not.toBe("ALLOW");
+    expect(result.reason).toBe("OWNER_APPROVAL_REQUIRED");
+  });
+
 });

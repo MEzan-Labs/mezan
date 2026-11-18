@@ -1,0 +1,214 @@
+import { describe, expect, it, vi } from "vitest";
+import { evaluateGatewayRequest } from "../src/gateway/policy-service.js";
+import type { Mandate } from "../src/core/authorization.js";
+import type { GatewayRequest } from "../src/gateway/request-schema.js";
+
+const mandate: Mandate = {
+  id: "mandate-001",
+  ownerAddress: "0x0000000000000000000000000000000000000001",
+  agentId: "agent-001",
+  allowedActions: ["github.issue.create", "github.repo.delete"],
+  deniedActions: ["github.repo.delete"],
+  allowedResources: ["repo:owner/project"],
+  requiresApprovalActions: ["github.issue.create"],
+  expiresAt: 2_000_000_000_000,
+  revoked: false,
+};
+
+const request: GatewayRequest = {
+  mandateId: "mandate-001",
+  action: "github.issue.create",
+  resource: "repo:owner/project",
+};
+
+function dependencies(overrides: Record<string, unknown> = {}) {
+  return {
+    getMandate: vi.fn().mockResolvedValue(mandate),
+    getRevocationState: vi.fn().mockResolvedValue(false),
+    approvalDomain: { name: "Test", version: "1", chainId: 31337 },
+    nonceStore: {} as never,
+    now: () => 1_900_000_000_000,
+    ...overrides,
+  };
+}
+
+describe("Gateway policy service", () => {
+  it("denies an unknown mandate", async () => {
+    const deps = dependencies({
+      getMandate: vi.fn().mockResolvedValue(null),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "MANDATE_NOT_FOUND",
+    });
+  });
+
+  it("fails closed when mandate lookup fails", async () => {
+    const deps = dependencies({
+      getMandate: vi.fn().mockRejectedValue(new Error("database unavailable")),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: deps,
+    });
+
+    expect(result.reason).toBe("MANDATE_LOOKUP_FAILED");
+  });
+
+  it("denies an agent that does not match the mandate", async () => {
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "attacker-agent" },
+      dependencies: dependencies(),
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "AGENT_MISMATCH",
+    });
+  });
+
+  it("denies explicitly prohibited actions", async () => {
+    const result = await evaluateGatewayRequest({
+      request: {
+        ...request,
+        action: "github.repo.delete",
+      },
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: dependencies(),
+    });
+
+    expect(result.reason).toBe("ACTION_EXPLICITLY_DENIED");
+  });
+
+  it("denies resources outside the mandate", async () => {
+    const result = await evaluateGatewayRequest({
+      request: {
+        ...request,
+        resource: "repo:other/private",
+      },
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: dependencies(),
+    });
+
+    expect(result.reason).toBe("RESOURCE_NOT_PERMITTED");
+  });
+
+  it("requires owner approval for sensitive actions", async () => {
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: dependencies(),
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "OWNER_APPROVAL_REQUIRED",
+    });
+  });
+
+  it("denies invalid authenticated identity", async () => {
+    const deps = dependencies();
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: " " },
+      dependencies: deps,
+    });
+
+    expect(result.reason).toBe("INVALID_AGENT_IDENTITY");
+    expect(deps.getMandate).not.toHaveBeenCalled();
+  });
+
+  it("denies invalid clock values", async () => {
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: dependencies({ now: () => Number.NaN }),
+    });
+
+    expect(result.reason).toBe("INVALID_TIME");
+  });
+  it("fails closed when the clock dependency throws", async () => {
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: dependencies({
+        now: () => {
+          throw new Error("clock unavailable");
+        },
+      }),
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "CLOCK_UNAVAILABLE",
+    });
+  });
+
+  it("denies a mandate revoked by the authoritative source", async () => {
+    const deps = dependencies({
+      getRevocationState: vi.fn().mockResolvedValue(true),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request: {
+        ...request,
+        approval: { invalid: true },
+      },
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "MANDATE_REVOKED",
+    });
+  });
+
+  it("fails closed when the revocation source is unavailable", async () => {
+    const deps = dependencies({
+      getRevocationState: vi.fn().mockRejectedValue(
+        new Error("RPC unavailable")
+      ),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "REVOCATION_CHECK_FAILED",
+    });
+  });
+
+  it("rejects an invalid authoritative revocation response", async () => {
+    const deps = dependencies({
+      getRevocationState: vi.fn().mockResolvedValue("false"),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: { agentId: "agent-001" },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "INVALID_REVOCATION_STATE",
+    });
+  });
+
+});
