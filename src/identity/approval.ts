@@ -5,6 +5,7 @@ import {
   type TypedDataDomain,
   type TypedDataField
 } from "ethers";
+import { z } from "zod";
 
 export interface ApprovalDomain {
   name: string;
@@ -29,6 +30,40 @@ export interface ApprovalVerificationResult {
   signer?: string;
 }
 
+const UINT256_MAX = (1n << 256n) - 1n;
+
+const nonceSchema = z.preprocess(
+  (value) => {
+    if (
+      typeof value === "string" &&
+      /^(0|[1-9]\d{0,77})$/.test(value)
+    ) {
+      return BigInt(value);
+    }
+    return value;
+  },
+  z.bigint().refine(
+    (value) => value >= 0n && value <= UINT256_MAX
+  )
+);
+
+const ownerApprovalSchema = z.object({
+  mandateId: z.string().trim().min(1).max(200),
+  agentId: z.string().trim().min(1).max(200),
+  action: z.string().trim().min(1).max(200),
+  resource: z.string().trim().min(1).max(500),
+  expiresAt: z.number().int().safe(),
+  nonce: nonceSchema,
+  signature: z.string().min(1).max(1024)
+}).strict();
+
+const domainSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  version: z.string().trim().min(1).max(50),
+  chainId: z.number().int().positive().safe(),
+  verifyingContract: z.string().refine(isAddress).optional()
+}).strict();
+
 const APPROVAL_TYPES: Record<string, TypedDataField[]> = {
   OwnerApproval: [
     { name: "mandateId", type: "string" },
@@ -40,36 +75,42 @@ const APPROVAL_TYPES: Record<string, TypedDataField[]> = {
   ]
 };
 
+export function parseOwnerApproval(
+  input: unknown
+): OwnerApproval | null {
+  const parsed = ownerApprovalSchema.safeParse(input);
+  return parsed.success ? parsed.data : null;
+}
+
 export function verifyOwnerApproval(params: {
-  approval: OwnerApproval;
+  approval: unknown;
   expectedOwnerAddress: string;
   domain: ApprovalDomain;
   nowMs: number;
 }): ApprovalVerificationResult {
-  const { approval, expectedOwnerAddress, domain, nowMs } = params;
+  const approval = parseOwnerApproval(params.approval);
+  const domainResult = domainSchema.safeParse(params.domain);
 
   if (
-    !isAddress(expectedOwnerAddress) ||
-    !Number.isSafeInteger(nowMs) ||
-    !Number.isSafeInteger(approval.expiresAt) ||
-    !Number.isSafeInteger(domain.chainId) ||
-    domain.chainId <= 0 ||
-    approval.nonce < 0n ||
-    !approval.mandateId.trim() ||
-    !approval.agentId.trim() ||
-    !approval.action.trim() ||
-    !approval.resource.trim() ||
-    !domain.name.trim() ||
-    !domain.version.trim() ||
-    (domain.verifyingContract !== undefined &&
-      !isAddress(domain.verifyingContract))
+    !approval ||
+    !domainResult.success ||
+    !isAddress(params.expectedOwnerAddress) ||
+    !Number.isSafeInteger(params.nowMs)
   ) {
-    return { valid: false, reason: "INVALID_APPROVAL_INPUT" };
+    return {
+      valid: false,
+      reason: "INVALID_APPROVAL_INPUT"
+    };
   }
 
-  if (nowMs >= approval.expiresAt) {
-    return { valid: false, reason: "APPROVAL_EXPIRED" };
+  if (params.nowMs >= approval.expiresAt) {
+    return {
+      valid: false,
+      reason: "APPROVAL_EXPIRED"
+    };
   }
+
+  const domain = domainResult.data;
 
   const typedDataDomain: TypedDataDomain = {
     name: domain.name,
@@ -99,7 +140,10 @@ export function verifyOwnerApproval(params: {
       )
     );
 
-    if (signer !== getAddress(expectedOwnerAddress)) {
+    if (
+      signer.toLowerCase() !==
+      getAddress(params.expectedOwnerAddress).toLowerCase()
+    ) {
       return {
         valid: false,
         reason: "SIGNER_MISMATCH",
