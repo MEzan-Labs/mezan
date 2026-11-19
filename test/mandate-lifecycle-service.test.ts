@@ -22,6 +22,7 @@ const types = {
     { name: "operation", type: "string" },
     { name: "mandateId", type: "string" },
     { name: "mandateHash", type: "bytes32" },
+    { name: "mandateExpiresAtMs", type: "uint256" },
     { name: "expiresAt", type: "uint256" },
     { name: "nonce", type: "uint256" },
   ],
@@ -93,6 +94,7 @@ describe("MandateLifecycleService", () => {
       operation,
       mandateId: mandate.id,
       mandateHash: computeMandateHash(mandate),
+      mandateExpiresAtMs: mandate.expiresAt,
       expiresAt: NOW + 60_000,
       nonce,
     };

@@ -28,6 +28,7 @@ const types = {
     { name: "operation", type: "string" },
     { name: "mandateId", type: "string" },
     { name: "mandateHash", type: "bytes32" },
+    { name: "mandateExpiresAtMs", type: "uint256" },
     { name: "expiresAt", type: "uint256" },
     { name: "nonce", type: "uint256" },
   ],
@@ -71,6 +72,7 @@ describe("Mandate lifecycle authorization", () => {
       operation,
       mandateId: mandate.id,
       mandateHash: computeMandateHash(mandate),
+      mandateExpiresAtMs: mandate.expiresAt,
       expiresAt: NOW + 60_000,
       nonce: 1n,
       ...overrides,
@@ -90,6 +92,7 @@ describe("Mandate lifecycle authorization", () => {
       expectedOperation: "CREATE",
       expectedMandateId: mandate.id,
       expectedMandateHash: computeMandateHash(mandate),
+      expectedMandateExpiresAtMs: mandate.expiresAt,
       expectedOwnerAddress: wallet.address,
       domain,
       nowMs: NOW,
@@ -148,6 +151,17 @@ describe("Mandate lifecycle authorization", () => {
     expect(verify(authorization, {
       expectedMandateHash: keccak256(toUtf8Bytes("different mandate")),
     })).toMatchObject({
+      valid: false,
+      reason: "LIFECYCLE_CONTEXT_MISMATCH",
+    });
+  });
+
+  it("rejects a different mandate expiry", async () => {
+    const authorization = await sign("CREATE", {
+      mandateExpiresAtMs: mandate.expiresAt - 1,
+    });
+
+    expect(verify(authorization)).toMatchObject({
       valid: false,
       reason: "LIFECYCLE_CONTEXT_MISMATCH",
     });

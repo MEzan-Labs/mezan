@@ -34,6 +34,7 @@ const authorizationSchema = z.object({
   operation: z.enum(["CREATE", "REVOKE"]),
   mandateId: z.string().trim().min(1).max(128),
   mandateHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
+  mandateExpiresAtMs: z.number().int().safe().nonnegative(),
   expiresAt: z.number().int().safe(),
   nonce: nonceSchema,
   signature: z.string().min(1).max(1024),
@@ -43,6 +44,7 @@ export interface MandateLifecycleAuthorization {
   operation: "CREATE" | "REVOKE";
   mandateId: string;
   mandateHash: string;
+  mandateExpiresAtMs: number;
   expiresAt: number;
   nonce: bigint;
   signature: string;
@@ -59,6 +61,7 @@ const LIFECYCLE_TYPES: Record<string, TypedDataField[]> = {
     { name: "operation", type: "string" },
     { name: "mandateId", type: "string" },
     { name: "mandateHash", type: "bytes32" },
+    { name: "mandateExpiresAtMs", type: "uint256" },
     { name: "expiresAt", type: "uint256" },
     { name: "nonce", type: "uint256" },
   ],
@@ -104,6 +107,7 @@ export function verifyAndConsumeLifecycleAuthorization(params: {
   expectedOperation: "CREATE" | "REVOKE";
   expectedMandateId: string;
   expectedMandateHash: string;
+  expectedMandateExpiresAtMs: number;
   expectedOwnerAddress: string;
   domain: ApprovalDomain;
   nowMs: number;
@@ -160,6 +164,8 @@ export function verifyAndConsumeLifecycleAuthorization(params: {
     !params.expectedMandateId.trim() ||
     typeof params.expectedMandateHash !== "string" ||
     !/^0x[0-9a-fA-F]{64}$/.test(params.expectedMandateHash) ||
+    !Number.isSafeInteger(params.expectedMandateExpiresAtMs) ||
+    params.expectedMandateExpiresAtMs < 0 ||
     !Number.isSafeInteger(params.nowMs) ||
     params.nowMs < 0 ||
     !params.nonceStore ||
@@ -175,7 +181,8 @@ export function verifyAndConsumeLifecycleAuthorization(params: {
     authorization.operation !== params.expectedOperation ||
     authorization.mandateId !== params.expectedMandateId ||
     authorization.mandateHash.toLowerCase() !==
-      params.expectedMandateHash.toLowerCase()
+      params.expectedMandateHash.toLowerCase() ||
+    authorization.mandateExpiresAtMs !== params.expectedMandateExpiresAtMs
   ) {
     return {
       valid: false,
@@ -210,6 +217,7 @@ export function verifyAndConsumeLifecycleAuthorization(params: {
           operation: authorization.operation,
           mandateId: authorization.mandateId,
           mandateHash: authorization.mandateHash,
+          mandateExpiresAtMs: BigInt(authorization.mandateExpiresAtMs),
           expiresAt: BigInt(authorization.expiresAt),
           nonce: authorization.nonce,
         },
