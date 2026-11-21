@@ -10,14 +10,14 @@ import {
 
 const RPC = "http://127.0.0.1:8545";
 const artifact =
-  "build/contracts/contracts_MandateRegistry_sol_MandateRegistry";
+  "build/contracts/MandateRegistry.paris";
 
 const abi = JSON.parse(readFileSync(`${artifact}.abi`, "utf8"));
 const bytecode = `0x${readFileSync(`${artifact}.bin`, "utf8").trim()}`;
 
 const provider = new JsonRpcProvider(RPC);
 
-const DOMAIN_NAME = "HARBOR Agent Authorization";
+const DOMAIN_NAME = "MEzan Agent Authorization";
 const DOMAIN_VERSION = "1";
 
 const TYPES = {
@@ -137,6 +137,7 @@ function makeMandateHash(description) {
 }
 
 try {
+  // Public development mnemonic: local tests only.
   const mnemonic =
     "myth like bonus scare over problem client lizard pioneer submit female collect";
 

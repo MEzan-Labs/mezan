@@ -9,7 +9,7 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "test:contract": "npm run compile:contract && node scripts/test-contract.mjs",
-    "compile:contract": "solcjs --bin --abi --optimize --optimize-runs 200 contracts/MandateRegistry.sol -o build/contracts"
+    "compile:contract": "node scripts/compile-contract.mjs"
   },
   "keywords": [],
   "author": "",

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 pragma solidity ^0.8.30;
 
-/// @title HARBOR Mandate Registry
+/// @title MEzan Mandate Registry
 /// @notice Stores immutable mandate commitments and enforces signed owner revocation.
 contract MandateRegistry {
     struct Mandate {
@@ -19,7 +19,7 @@ contract MandateRegistry {
         keccak256("MandateLifecycleAuthorization(string operation,string mandateId,bytes32 mandateHash,uint256 mandateExpiresAtMs,uint256 expiresAt,uint256 nonce)");
 
     bytes32 private constant NAME_HASH =
-        keccak256("HARBOR Agent Authorization");
+        keccak256("MEzan Agent Authorization");
 
     bytes32 private constant VERSION_HASH =
         keccak256("1");
