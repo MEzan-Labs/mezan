@@ -6,6 +6,7 @@ describe("GatewayRequestSchema", () => {
     mandateId: "mandate-001",
     action: "github.issue.create",
     resource: "repo:owner/project",
+    params: {},
   };
 
   it("accepts a valid request", () => {

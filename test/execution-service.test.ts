@@ -22,6 +22,7 @@ const request = {
   mandateId: mandate.id,
   action: "github.repo.read",
   resource: "repo:owner/project",
+  params: {},
 };
 
 function makeDependencies(
@@ -51,7 +52,7 @@ describe("Gateway execution service", () => {
 
     const result = await executeGatewayAction({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies,
     });
 
@@ -67,12 +68,49 @@ describe("Gateway execution service", () => {
     expect(dependencies.executeAction).toHaveBeenCalledTimes(1);
   });
 
+  it("executes using the immutable parameter snapshot despite request mutation", async () => {
+    const originalParams = {
+      nested: { title: "authorized title" },
+    };
+    const mutableRequest = {
+      ...request,
+      params: originalParams,
+    };
+
+    const getMandateStatus = vi.fn()
+      .mockResolvedValueOnce("ACTIVE")
+      .mockImplementationOnce(() => {
+        originalParams.nested.title = "mutated title";
+        return Promise.resolve("ACTIVE");
+      });
+
+    const dependencies = makeDependencies({ getMandateStatus });
+
+    const result = await executeGatewayAction({
+      request: mutableRequest,
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
+      dependencies,
+    });
+
+    expect(result.status).toBe("EXECUTED");
+    expect(dependencies.executeAction).toHaveBeenCalledTimes(1);
+
+    const executedAction = vi.mocked(dependencies.executeAction).mock.calls[0][0];
+
+    expect(executedAction.params).toEqual({
+      nested: { title: "authorized title" },
+    });
+    expect(Object.isFrozen(executedAction.params)).toBe(true);
+    expect(Object.isFrozen(executedAction.params.nested)).toBe(true);
+    expect(originalParams.nested.title).toBe("mutated title");
+  });
+
   it("never calls the adapter when policy denies the request", async () => {
     const dependencies = makeDependencies();
 
     const result = await executeGatewayAction({
       request,
-      authenticatedAgent: { agentId: "attacker-agent" },
+      authenticatedAgent: { agentId: "attacker-agent", agentAddress: mandate.agentAddress },
       dependencies,
     });
 
@@ -93,7 +131,7 @@ describe("Gateway execution service", () => {
 
     const result = await executeGatewayAction({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies,
     });
 
@@ -115,7 +153,7 @@ describe("Gateway execution service", () => {
 
     const result = await executeGatewayAction({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies,
     });
 
@@ -136,7 +174,7 @@ describe("Gateway execution service", () => {
 
     const result = await executeGatewayAction({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies,
     });
 
@@ -157,7 +195,7 @@ describe("Gateway execution service", () => {
 
     const result = await executeGatewayAction({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies,
     });
 

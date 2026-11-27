@@ -23,6 +23,7 @@ const baseApproval: OwnerApproval = {
   agentId: "agent-001",
   action: "issues:create",
   resource: "owner/project-a",
+  paramsHash: "0x" + "11".repeat(32),
   expiresAt: NOW + 60_000,
   nonce: 1n,
   signature: ""
@@ -40,6 +41,7 @@ async function signApproval(
         { name: "agentId", type: "string" },
         { name: "action", type: "string" },
         { name: "resource", type: "string" },
+        { name: "paramsHash", type: "bytes32" },
         { name: "expiresAt", type: "uint256" },
         { name: "nonce", type: "uint256" }
       ]
@@ -49,6 +51,7 @@ async function signApproval(
       agentId: approval.agentId,
       action: approval.action,
       resource: approval.resource,
+      paramsHash: approval.paramsHash,
       expiresAt: BigInt(approval.expiresAt),
       nonce: approval.nonce
     }

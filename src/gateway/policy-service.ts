@@ -1,7 +1,9 @@
+import { isAddress } from "ethers";
 import {
   authorize,
   type Mandate,
 } from "../core/authorization.js";
+import { hashParams, type JsonValue } from "../core/params-hash.js";
 
 import {
   verifyAndConsumeApproval,
@@ -16,6 +18,7 @@ import { mandateStatusDenialReason, type MandateStatus } from "./mandate-status.
 
 export interface AuthenticatedAgent {
   agentId: string;
+  agentAddress: string;
 }
 
 export interface PolicyDependencies {
@@ -31,6 +34,7 @@ export type PolicyResult =
       status: "ALLOW";
       reason: string;
       mandate: Mandate;
+      params: Readonly<Record<string, JsonValue>>;
     }
   | {
       status: "DENY";
@@ -46,7 +50,9 @@ export async function evaluateGatewayRequest(params: {
 
   if (
     typeof authenticatedAgent?.agentId !== "string" ||
-    !authenticatedAgent.agentId.trim()
+    !authenticatedAgent.agentId.trim() ||
+    typeof authenticatedAgent?.agentAddress !== "string" ||
+    !isAddress(authenticatedAgent.agentAddress)
   ) {
     return { status: "DENY", reason: "INVALID_AGENT_IDENTITY" };
   }
@@ -58,6 +64,14 @@ export async function evaluateGatewayRequest(params: {
   }
 
   const validatedRequest = parsedRequest.data;
+
+  let parameterSnapshot: ReturnType<typeof hashParams>;
+
+  try {
+    parameterSnapshot = hashParams(validatedRequest.params);
+  } catch {
+    return { status: "DENY", reason: "INVALID_PARAMS" };
+  }
 
   let storedMandate: unknown;
 
@@ -83,6 +97,13 @@ export async function evaluateGatewayRequest(params: {
 
   if (mandate.id !== validatedRequest.mandateId) {
     return { status: "DENY", reason: "MANDATE_ID_MISMATCH" };
+  }
+
+  if (
+    authenticatedAgent.agentAddress.toLowerCase() !==
+    mandate.agentAddress.toLowerCase()
+  ) {
+    return { status: "DENY", reason: "AGENT_ADDRESS_MISMATCH" };
   }
 
   if (mandate.revoked) {
@@ -137,6 +158,7 @@ export async function evaluateGatewayRequest(params: {
       status: "ALLOW",
       reason: "AUTHORIZED",
       mandate,
+      params: parameterSnapshot.params,
     };
   }
 
@@ -153,6 +175,7 @@ export async function evaluateGatewayRequest(params: {
     agentId: authenticatedAgent.agentId,
     action: validatedRequest.action,
     resource: validatedRequest.resource,
+    paramsHash: parameterSnapshot.hash,
   };
 
   const approvalResult = verifyAndConsumeApproval({
@@ -172,5 +195,6 @@ export async function evaluateGatewayRequest(params: {
     status: "ALLOW",
     reason: "OWNER_APPROVAL_VERIFIED",
     mandate,
+    params: parameterSnapshot.params,
   };
 }

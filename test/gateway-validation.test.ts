@@ -19,6 +19,7 @@ const request = {
   mandateId: "mandate-001",
   action: "github.issue.read",
   resource: "repo:owner/project",
+  params: {},
 };
 
 function dependencies(storedMandate: unknown = mandate) {
@@ -37,7 +38,7 @@ describe("Gateway runtime validation", () => {
 
     const result = await evaluateGatewayRequest({
       request: { ...request, agentId: "attacker" },
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -56,7 +57,7 @@ describe("Gateway runtime validation", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -71,7 +72,7 @@ describe("Gateway runtime validation", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -86,7 +87,7 @@ describe("Gateway runtime validation", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -101,7 +102,7 @@ describe("Gateway runtime validation", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -118,7 +119,7 @@ describe("Gateway runtime validation", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 

@@ -9,7 +9,8 @@
     "test:watch": "vitest",
     "typecheck": "tsc --noEmit",
     "test:contract": "npm run compile:contract && node scripts/test-contract.mjs",
-    "compile:contract": "node scripts/compile-contract.mjs"
+    "compile:contract": "node scripts/compile-contract.mjs",
+    "gateway": "tsx src/server/main.ts"
   },
   "keywords": [],
   "author": "",

@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { getAddress } from "ethers";
 import { evaluateGatewayRequest } from "../src/gateway/policy-service.js";
 import type { Mandate } from "../src/core/authorization.js";
 import type { GatewayRequest } from "../src/gateway/request-schema.js";
@@ -20,6 +21,7 @@ const request: GatewayRequest = {
   mandateId: "mandate-001",
   action: "github.issue.create",
   resource: "repo:owner/project",
+  params: {},
 };
 
 function dependencies(overrides: Record<string, unknown> = {}) {
@@ -41,7 +43,7 @@ describe("Gateway policy service", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -58,7 +60,7 @@ describe("Gateway policy service", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -68,7 +70,7 @@ describe("Gateway policy service", () => {
   it("denies an agent that does not match the mandate", async () => {
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "attacker-agent" },
+      authenticatedAgent: { agentId: "attacker-agent", agentAddress: mandate.agentAddress },
       dependencies: dependencies(),
     });
 
@@ -84,7 +86,7 @@ describe("Gateway policy service", () => {
         ...request,
         action: "github.repo.delete",
       },
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: dependencies(),
     });
 
@@ -97,7 +99,7 @@ describe("Gateway policy service", () => {
         ...request,
         resource: "repo:other/private",
       },
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: dependencies(),
     });
 
@@ -107,7 +109,7 @@ describe("Gateway policy service", () => {
   it("requires owner approval for sensitive actions", async () => {
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: dependencies(),
     });
 
@@ -122,7 +124,7 @@ describe("Gateway policy service", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: " " },
+      authenticatedAgent: { agentId: " ", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -130,19 +132,130 @@ describe("Gateway policy service", () => {
     expect(deps.getMandate).not.toHaveBeenCalled();
   });
 
+  it("rejects a malformed agent address before mandate lookup", async () => {
+    const deps = dependencies();
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: {
+        agentId: "agent-001",
+        agentAddress: "not-an-ethereum-address",
+      },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "INVALID_AGENT_IDENTITY",
+    });
+    expect(deps.getMandate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a valid agent address that differs from the mandate", async () => {
+    const deps = dependencies();
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: {
+        agentId: "agent-001",
+        agentAddress: "0x0000000000000000000000000000000000000004",
+      },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "AGENT_ADDRESS_MISMATCH",
+    });
+    expect(deps.getMandate).toHaveBeenCalledOnce();
+    expect(deps.getMandateStatus).not.toHaveBeenCalled();
+  });
+
+  it("accepts an equivalent agent address with different casing", async () => {
+    const checksummedAddress = getAddress(
+      "0x5b38da6a701c568545dcfcb03fcb875f56beddc4",
+    );
+
+    const deps = dependencies({
+      getMandate: vi.fn().mockResolvedValue({
+        ...mandate,
+        agentAddress: checksummedAddress,
+      }),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request,
+      authenticatedAgent: {
+        agentId: "agent-001",
+        agentAddress: checksummedAddress.toLowerCase(),
+      },
+      dependencies: deps,
+    });
+
+    expect(result.reason).toBe("OWNER_APPROVAL_REQUIRED");
+  });
+
   it("denies invalid clock values", async () => {
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: dependencies({ now: () => Number.NaN }),
     });
 
     expect(result.reason).toBe("INVALID_TIME");
   });
+  it("rejects invalid parameters before mandate lookup", async () => {
+    const deps = dependencies();
+
+    const result = await evaluateGatewayRequest({
+      request: { ...request, params: { invalid: 1n } },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
+      dependencies: deps,
+    });
+
+    expect(result).toEqual({
+      status: "DENY",
+      reason: "INVALID_PARAMS",
+    });
+    expect(deps.getMandate).not.toHaveBeenCalled();
+  });
+
+  it("returns a deeply frozen parameter snapshot on ALLOW", async () => {
+    const originalParams = {
+      issue: { title: "original title" },
+    };
+    const deps = dependencies({
+      getMandate: vi.fn().mockResolvedValue({
+        ...mandate,
+        requiresApprovalActions: [],
+      }),
+    });
+
+    const result = await evaluateGatewayRequest({
+      request: { ...request, params: originalParams },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
+      dependencies: deps,
+    });
+
+    expect(result.status).toBe("ALLOW");
+
+    if (result.status === "ALLOW") {
+      expect(result.params).toEqual(originalParams);
+      expect(Object.isFrozen(result.params)).toBe(true);
+      expect(Object.isFrozen(result.params.issue)).toBe(true);
+    }
+
+    originalParams.issue.title = "mutated title";
+
+    if (result.status === "ALLOW") {
+      expect(result.params.issue).toEqual({ title: "original title" });
+    }
+  });
+
   it("fails closed when the clock dependency throws", async () => {
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: dependencies({
         now: () => {
           throw new Error("clock unavailable");
@@ -166,7 +279,7 @@ describe("Gateway policy service", () => {
         ...request,
         approval: { invalid: true },
       },
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -185,7 +298,7 @@ describe("Gateway policy service", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -202,7 +315,7 @@ describe("Gateway policy service", () => {
 
     const result = await evaluateGatewayRequest({
       request,
-      authenticatedAgent: { agentId: "agent-001" },
+      authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
       dependencies: deps,
     });
 
@@ -227,7 +340,7 @@ describe("Gateway policy service", () => {
 
       const result = await evaluateGatewayRequest({
         request,
-        authenticatedAgent: { agentId: "agent-001" },
+        authenticatedAgent: { agentId: "agent-001", agentAddress: mandate.agentAddress },
         dependencies: deps,
       });
 

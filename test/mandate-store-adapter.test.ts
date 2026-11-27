@@ -40,10 +40,12 @@ describe("MandateStore gateway adapter", () => {
     mandateId: mandate.id,
     action: "github.issue.create",
     resource: "owner/repo",
+    params: {},
   };
 
   const authenticatedAgent = {
     agentId: "agent-001",
+    agentAddress: mandate.agentAddress,
   };
 
   beforeEach(() => {
@@ -101,6 +103,7 @@ describe("MandateStore gateway adapter", () => {
       status: "ALLOW",
       reason: "AUTHORIZED",
       mandate,
+      params: {},
     });
   });
 

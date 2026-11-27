@@ -19,6 +19,7 @@ export interface OwnerApproval {
   agentId: string;
   action: string;
   resource: string;
+  paramsHash: string;
   expiresAt: number;
   nonce: bigint;
   signature: string;
@@ -52,6 +53,7 @@ const ownerApprovalSchema = z.object({
   agentId: z.string().trim().min(1).max(200),
   action: z.string().trim().min(1).max(200),
   resource: z.string().trim().min(1).max(500),
+  paramsHash: z.string().regex(/^0x[0-9a-fA-F]{64}$/),
   expiresAt: z.number().int().safe(),
   nonce: nonceSchema,
   signature: z.string().min(1).max(1024)
@@ -70,6 +72,7 @@ const APPROVAL_TYPES: Record<string, TypedDataField[]> = {
     { name: "agentId", type: "string" },
     { name: "action", type: "string" },
     { name: "resource", type: "string" },
+    { name: "paramsHash", type: "bytes32" },
     { name: "expiresAt", type: "uint256" },
     { name: "nonce", type: "uint256" }
   ]
@@ -126,6 +129,7 @@ export function verifyOwnerApproval(params: {
     agentId: approval.agentId,
     action: approval.action,
     resource: approval.resource,
+    paramsHash: approval.paramsHash,
     expiresAt: BigInt(approval.expiresAt),
     nonce: approval.nonce
   };

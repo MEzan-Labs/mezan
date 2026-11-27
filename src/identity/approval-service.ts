@@ -11,6 +11,7 @@ export interface ExpectedApprovalContext {
   agentId: string;
   action: string;
   resource: string;
+  paramsHash: string;
 }
 
 export interface ApprovalServiceResult {
@@ -39,7 +40,8 @@ export function verifyAndConsumeApproval(params: {
     approval.mandateId === params.expected.mandateId &&
     approval.agentId === params.expected.agentId &&
     approval.action === params.expected.action &&
-    approval.resource === params.expected.resource;
+    approval.resource === params.expected.resource &&
+    approval.paramsHash.toLowerCase() === params.expected.paramsHash.toLowerCase();
 
   if (!matchesExpectedContext) {
     return {

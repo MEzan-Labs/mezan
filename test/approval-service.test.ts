@@ -33,7 +33,8 @@ const expected: ExpectedApprovalContext = {
   mandateId: "mandate-001",
   agentId: "agent-001",
   action: "issues:create",
-  resource: "owner/project-a"
+  resource: "owner/project-a",
+  paramsHash: "0x" + "11".repeat(32)
 };
 
 const baseApproval: OwnerApproval = {
@@ -55,6 +56,7 @@ async function signApproval(
         { name: "agentId", type: "string" },
         { name: "action", type: "string" },
         { name: "resource", type: "string" },
+        { name: "paramsHash", type: "bytes32" },
         { name: "expiresAt", type: "uint256" },
         { name: "nonce", type: "uint256" }
       ]
@@ -64,6 +66,7 @@ async function signApproval(
       agentId: approval.agentId,
       action: approval.action,
       resource: approval.resource,
+      paramsHash: approval.paramsHash,
       expiresAt: BigInt(approval.expiresAt),
       nonce: approval.nonce
     }
@@ -304,3 +307,32 @@ describe("Integrated approval service", () => {
       consumedAt: NOW
     })).toBe("CONSUMED");
   }));
+
+
+it("rejects a mismatched parameter hash without consuming the nonce", withStore(async (store) => {
+  const approval = await signApproval(baseApproval);
+
+  const result = verifyAndConsumeApproval({
+    approval,
+    expectedOwnerAddress: owner.address,
+    domain,
+    expected: {
+      ...expected,
+      paramsHash: "0x" + "22".repeat(32),
+    },
+    nowMs: NOW,
+    nonceStore: store,
+  });
+
+  expect(result).toEqual({
+    valid: false,
+    reason: "APPROVAL_CONTEXT_MISMATCH",
+  });
+
+  expect(store.consume({
+    chainId: domain.chainId,
+    ownerAddress: owner.address,
+    nonce: approval.nonce,
+    consumedAt: NOW,
+  })).toBe("CONSUMED");
+}));
