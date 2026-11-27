@@ -3,6 +3,7 @@ import {
   type AuthenticatedAgent,
   type PolicyDependencies,
 } from "./policy-service.js";
+import { mandateStatusDenialReason } from "./mandate-status.js";
 
 import { GatewayRequestSchema } from "./request-schema.js";
 
@@ -69,31 +70,27 @@ export async function executeGatewayAction(params: {
     };
   }
 
-  // Final authoritative revocation check immediately before execution.
-  let revoked: boolean;
+  // Final authoritative mandate-status check immediately before execution.
+  let finalMandateStatus: unknown;
 
   try {
-    revoked = await dependencies.getRevocationState(
-      parsedRequest.data.mandateId
+    finalMandateStatus = await dependencies.getMandateStatus(
+      policyResult.mandate
     );
   } catch {
     return {
       status: "DENIED",
-      reason: "FINAL_REVOCATION_CHECK_FAILED",
+      reason: "MANDATE_STATUS_UNAVAILABLE",
     };
   }
 
-  if (typeof revoked !== "boolean") {
-    return {
-      status: "DENIED",
-      reason: "INVALID_FINAL_REVOCATION_STATE",
-    };
-  }
+  const finalStatusDenialReason =
+    mandateStatusDenialReason(finalMandateStatus);
 
-  if (revoked) {
+  if (finalStatusDenialReason !== null) {
     return {
       status: "DENIED",
-      reason: "MANDATE_REVOKED",
+      reason: finalStatusDenialReason,
     };
   }
 

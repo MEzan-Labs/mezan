@@ -12,6 +12,7 @@ import type { ApprovalDomain } from "../identity/approval.js";
 import type { ApprovalNonceStore } from "../identity/nonce-store.js";
 import { GatewayRequestSchema } from "./request-schema.js";
 import { MandateSchema } from "../mandates/mandate-schema.js";
+import { mandateStatusDenialReason, type MandateStatus } from "./mandate-status.js";
 
 export interface AuthenticatedAgent {
   agentId: string;
@@ -19,16 +20,22 @@ export interface AuthenticatedAgent {
 
 export interface PolicyDependencies {
   getMandate(mandateId: string): Promise<unknown>;
-  getRevocationState(mandateId: string): Promise<boolean>;
+  getMandateStatus(mandate: Mandate): Promise<MandateStatus>;
   approvalDomain: ApprovalDomain;
   nonceStore: ApprovalNonceStore;
   now(): number;
 }
 
-export interface PolicyResult {
-  status: "ALLOW" | "DENY";
-  reason: string;
-}
+export type PolicyResult =
+  | {
+      status: "ALLOW";
+      reason: string;
+      mandate: Mandate;
+    }
+  | {
+      status: "DENY";
+      reason: string;
+    };
 
 export async function evaluateGatewayRequest(params: {
   request: unknown;
@@ -82,22 +89,24 @@ export async function evaluateGatewayRequest(params: {
     return { status: "DENY", reason: "MANDATE_REVOKED" };
   }
 
-  let authoritativeRevocation: boolean;
+  let mandateStatus: unknown;
 
   try {
-    authoritativeRevocation = await dependencies.getRevocationState(
-      mandate.id
-    );
+    mandateStatus = await dependencies.getMandateStatus(mandate);
   } catch {
-    return { status: "DENY", reason: "REVOCATION_CHECK_FAILED" };
+    return {
+      status: "DENY",
+      reason: "MANDATE_STATUS_UNAVAILABLE",
+    };
   }
 
-  if (typeof authoritativeRevocation !== "boolean") {
-    return { status: "DENY", reason: "INVALID_REVOCATION_STATE" };
-  }
+  const statusDenialReason = mandateStatusDenialReason(mandateStatus);
 
-  if (authoritativeRevocation) {
-    return { status: "DENY", reason: "MANDATE_REVOKED" };
+  if (statusDenialReason !== null) {
+    return {
+      status: "DENY",
+      reason: statusDenialReason,
+    };
   }
 
   let nowMs: number;
@@ -124,7 +133,11 @@ export async function evaluateGatewayRequest(params: {
   }
 
   if (decision.status === "ALLOW") {
-    return { status: "ALLOW", reason: "AUTHORIZED" };
+    return {
+      status: "ALLOW",
+      reason: "AUTHORIZED",
+      mandate,
+    };
   }
 
   if (decision.status !== "REQUIRES_APPROVAL") {
@@ -158,5 +171,6 @@ export async function evaluateGatewayRequest(params: {
   return {
     status: "ALLOW",
     reason: "OWNER_APPROVAL_VERIFIED",
+    mandate,
   };
 }

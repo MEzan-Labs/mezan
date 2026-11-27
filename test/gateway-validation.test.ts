@@ -5,6 +5,7 @@ import type { Mandate } from "../src/core/authorization.js";
 const mandate: Mandate = {
   id: "mandate-001",
   ownerAddress: "0x0000000000000000000000000000000000000001",
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["github.issue.read"],
   deniedActions: [],
@@ -23,7 +24,7 @@ const request = {
 function dependencies(storedMandate: unknown = mandate) {
   return {
     getMandate: vi.fn().mockResolvedValue(storedMandate),
-    getRevocationState: vi.fn().mockResolvedValue(false),
+    getMandateStatus: vi.fn().mockResolvedValue("ACTIVE"),
     approvalDomain: { name: "Test", version: "1", chainId: 31337 },
     nonceStore: {} as never,
     now: () => 1_900_000_000_000,

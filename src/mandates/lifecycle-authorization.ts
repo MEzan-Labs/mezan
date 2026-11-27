@@ -83,6 +83,7 @@ export function computeMandateHash(input: unknown): string {
   const canonicalMandate = {
     id: mandate.id,
     ownerAddress: getAddress(mandate.ownerAddress).toLowerCase(),
+    agentAddress: getAddress(mandate.agentAddress).toLowerCase(),
     agentId: mandate.agentId,
     allowedActions: mandate.allowedActions,
     deniedActions: mandate.deniedActions,

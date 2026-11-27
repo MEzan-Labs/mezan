@@ -10,6 +10,7 @@ const NOW = 1_800_000_000_000;
 const mandate: Mandate = {
   id: "mandate-001",
   ownerAddress: "0x1234567890123456789012345678901234567890",
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["issues:read", "issues:create"],
   deniedActions: ["repository:delete"],

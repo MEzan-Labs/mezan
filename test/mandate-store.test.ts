@@ -11,6 +11,7 @@ const OTHER_OWNER = "0x0000000000000000000000000000000000000002";
 const mandate = {
   id: "mandate-001",
   ownerAddress: OWNER,
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["github.issue.create"],
   deniedActions: ["github.repository.delete"],
@@ -48,6 +49,24 @@ describe("MandateStore", () => {
 
     expect(() => db.create({ ...mandate, extra: true }, 100))
       .toThrow("INVALID_MANDATE");
+  });
+
+  it("rejects mandates with an invalid agent address", () => {
+    const db = setup();
+
+    expect(() => db.create({
+      ...mandate,
+      agentAddress: "not-an-address",
+    }, 100)).toThrow("INVALID_MANDATE");
+  });
+
+  it("rejects mandates where the agent address equals the owner address", () => {
+    const db = setup();
+
+    expect(() => db.create({
+      ...mandate,
+      agentAddress: mandate.ownerAddress,
+    }, 100)).toThrow("INVALID_MANDATE");
   });
 
   it("rejects initially revoked mandates", () => {

@@ -1,6 +1,7 @@
 export interface Mandate {
   id: string;
   ownerAddress: string;
+  agentAddress: string;
   agentId: string;
   allowedActions: string[];
   deniedActions: string[];
@@ -35,6 +36,7 @@ export function authorize(
     !mandate.id ||
     !mandate.agentId ||
     !mandate.ownerAddress ||
+    !mandate.agentAddress ||
     !Array.isArray(mandate.allowedActions) ||
     !Array.isArray(mandate.deniedActions) ||
     !Array.isArray(mandate.allowedResources) ||

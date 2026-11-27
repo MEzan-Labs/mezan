@@ -27,6 +27,7 @@ const NOW = 1_800_000_000_000;
 const mandate: Mandate = {
   id: "mandate-001",
   ownerAddress: owner.address,
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["github.issue.create"],
   deniedActions: [],
@@ -98,7 +99,7 @@ async function withStore(
 function makeDependencies(store: ApprovalNonceStore) {
   return {
     getMandate: async () => mandate,
-    getRevocationState: async () => false,
+    getMandateStatus: async () => "ACTIVE" as const,
     approvalDomain: domain,
     nonceStore: store,
     now: () => NOW,
@@ -119,6 +120,7 @@ describe("Gateway cryptographic approval", () => {
       expect(result).toEqual({
         status: "ALLOW",
         reason: "OWNER_APPROVAL_VERIFIED",
+        mandate,
       });
     });
   });

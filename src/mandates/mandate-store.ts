@@ -64,6 +64,7 @@ export class MandateStore {
     const mandate: ValidatedMandate = {
       ...parsed.data,
       ownerAddress: getAddress(parsed.data.ownerAddress),
+      agentAddress: getAddress(parsed.data.agentAddress),
     };
 
     const statement = this.db.prepare(`

@@ -15,6 +15,7 @@ const EthereumAddress = z.string().refine((value) => {
 export const MandateSchema = z.object({
   id: NonEmptyString.max(128),
   ownerAddress: EthereumAddress,
+  agentAddress: EthereumAddress,
   agentId: NonEmptyString.max(128),
   allowedActions: z.array(NonEmptyString.max(128)).max(64),
   deniedActions: z.array(NonEmptyString.max(128)).max(64),
@@ -22,6 +23,12 @@ export const MandateSchema = z.object({
   requiresApprovalActions: z.array(NonEmptyString.max(128)).max(64),
   expiresAt: z.number().int().safe(),
   revoked: z.boolean(),
-}).strict();
+}).strict().refine(
+  (m) => m.ownerAddress.toLowerCase() !== m.agentAddress.toLowerCase(),
+  {
+    message: "agentAddress must differ from ownerAddress",
+    path: ["agentAddress"],
+  }
+);
 
 export type ValidatedMandate = z.infer<typeof MandateSchema>;

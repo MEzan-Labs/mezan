@@ -6,6 +6,7 @@ import type { GatewayRequest } from "../src/gateway/request-schema.js";
 const mandate: Mandate = {
   id: "mandate-001",
   ownerAddress: "0x0000000000000000000000000000000000000001",
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["github.issue.create", "github.repo.delete"],
   deniedActions: ["github.repo.delete"],
@@ -24,7 +25,7 @@ const request: GatewayRequest = {
 function dependencies(overrides: Record<string, unknown> = {}) {
   return {
     getMandate: vi.fn().mockResolvedValue(mandate),
-    getRevocationState: vi.fn().mockResolvedValue(false),
+    getMandateStatus: vi.fn().mockResolvedValue("ACTIVE"),
     approvalDomain: { name: "Test", version: "1", chainId: 31337 },
     nonceStore: {} as never,
     now: () => 1_900_000_000_000,
@@ -157,7 +158,7 @@ describe("Gateway policy service", () => {
 
   it("denies a mandate revoked by the authoritative source", async () => {
     const deps = dependencies({
-      getRevocationState: vi.fn().mockResolvedValue(true),
+      getMandateStatus: vi.fn().mockResolvedValue("REVOKED"),
     });
 
     const result = await evaluateGatewayRequest({
@@ -177,7 +178,7 @@ describe("Gateway policy service", () => {
 
   it("fails closed when the revocation source is unavailable", async () => {
     const deps = dependencies({
-      getRevocationState: vi.fn().mockRejectedValue(
+      getMandateStatus: vi.fn().mockRejectedValue(
         new Error("RPC unavailable")
       ),
     });
@@ -190,13 +191,13 @@ describe("Gateway policy service", () => {
 
     expect(result).toEqual({
       status: "DENY",
-      reason: "REVOCATION_CHECK_FAILED",
+      reason: "MANDATE_STATUS_UNAVAILABLE",
     });
   });
 
   it("rejects an invalid authoritative revocation response", async () => {
     const deps = dependencies({
-      getRevocationState: vi.fn().mockResolvedValue("false"),
+      getMandateStatus: vi.fn().mockResolvedValue("false" as never),
     });
 
     const result = await evaluateGatewayRequest({
@@ -207,8 +208,34 @@ describe("Gateway policy service", () => {
 
     expect(result).toEqual({
       status: "DENY",
-      reason: "INVALID_REVOCATION_STATE",
+      reason: "INVALID_MANDATE_STATUS",
     });
   });
+
+
+  it.each([
+    { status: "EXPIRED", reason: "MANDATE_EXPIRED" },
+    { status: "NOT_FOUND", reason: "MANDATE_NOT_FOUND" },
+    { status: "MISMATCH", reason: "MANDATE_CHAIN_MISMATCH" },
+    { status: "UNAVAILABLE", reason: "MANDATE_STATUS_UNAVAILABLE" },
+  ] as const)(
+    "denies mandate status $status with $reason",
+    async ({ status, reason }) => {
+      const deps = dependencies({
+        getMandateStatus: vi.fn().mockResolvedValue(status),
+      });
+
+      const result = await evaluateGatewayRequest({
+        request,
+        authenticatedAgent: { agentId: "agent-001" },
+        dependencies: deps,
+      });
+
+      expect(result).toEqual({
+        status: "DENY",
+        reason,
+      });
+    },
+  );
 
 });

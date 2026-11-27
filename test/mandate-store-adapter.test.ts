@@ -26,6 +26,7 @@ describe("MandateStore gateway adapter", () => {
   const mandate = {
     id: "adapter-mandate-001",
     ownerAddress: "0x0000000000000000000000000000000000000001",
+    agentAddress: "0x0000000000000000000000000000000000000003",
     agentId: "agent-001",
     allowedActions: ["github.issue.create"],
     deniedActions: ["github.repository.delete"],
@@ -79,14 +80,14 @@ describe("MandateStore gateway adapter", () => {
 
   it("returns the persistent revocation state", async () => {
     await expect(
-      dependencies.getRevocationState(mandate.id)
-    ).resolves.toBe(false);
+      dependencies.getMandateStatus(mandate)
+    ).resolves.toBe("ACTIVE");
 
     mandateStore.revoke(mandate.id, mandate.ownerAddress, NOW + 1);
 
     await expect(
-      dependencies.getRevocationState(mandate.id)
-    ).resolves.toBe(true);
+      dependencies.getMandateStatus(mandate)
+    ).resolves.toBe("REVOKED");
   });
 
   it("allows a permitted action while the mandate is active", async () => {
@@ -99,6 +100,7 @@ describe("MandateStore gateway adapter", () => {
     expect(result).toEqual({
       status: "ALLOW",
       reason: "AUTHORIZED",
+      mandate,
     });
   });
 
@@ -166,20 +168,20 @@ describe("MandateStore gateway adapter", () => {
 
     const raceDependencies = {
       ...dependencies,
-      getRevocationState: async (mandateId: string): Promise<boolean> => {
+      getMandateStatus: async (mandateInput: typeof mandate) => {
         revocationChecks += 1;
 
         if (revocationChecks === 1) {
-          return false;
+          return "ACTIVE" as const;
         }
 
         mandateStore.revoke(
-          mandateId,
-          mandate.ownerAddress,
+          mandateInput.id,
+          mandateInput.ownerAddress,
           NOW + 1,
         );
 
-        return mandateStore.getRevocationState(mandateId);
+        return dependencies.getMandateStatus(mandateInput);
       },
       executeAction,
     };
@@ -202,7 +204,7 @@ describe("MandateStore gateway adapter", () => {
   it("fails closed when the revocation store is unavailable", async () => {
     const failingDependencies = {
       ...dependencies,
-      getRevocationState: async (): Promise<boolean> => {
+      getMandateStatus: async () => {
         throw new Error("database unavailable");
       },
     };
@@ -215,7 +217,7 @@ describe("MandateStore gateway adapter", () => {
 
     expect(result).toEqual({
       status: "DENY",
-      reason: "REVOCATION_CHECK_FAILED",
+      reason: "MANDATE_STATUS_UNAVAILABLE",
     });
   });
 });

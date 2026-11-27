@@ -8,6 +8,7 @@ import {
 const mandate: Mandate = {
   id: "mandate-001",
   ownerAddress: "0x0000000000000000000000000000000000000001",
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["github.repo.read"],
   deniedActions: [],
@@ -28,7 +29,7 @@ function makeDependencies(
 ) {
   return {
     getMandate: vi.fn().mockResolvedValue(mandate),
-    getRevocationState: vi.fn().mockResolvedValue(false),
+    getMandateStatus: vi.fn().mockResolvedValue("ACTIVE"),
     approvalDomain: {
       name: "Test",
       version: "1",
@@ -62,7 +63,7 @@ describe("Gateway execution service", () => {
       },
     });
 
-    expect(dependencies.getRevocationState).toHaveBeenCalledTimes(2);
+    expect(dependencies.getMandateStatus).toHaveBeenCalledTimes(2);
     expect(dependencies.executeAction).toHaveBeenCalledTimes(1);
   });
 
@@ -85,9 +86,9 @@ describe("Gateway execution service", () => {
 
   it("denies execution if the mandate is revoked at the final check", async () => {
     const dependencies = makeDependencies({
-      getRevocationState: vi.fn()
-        .mockResolvedValueOnce(false)
-        .mockResolvedValueOnce(true),
+      getMandateStatus: vi.fn()
+        .mockResolvedValueOnce("ACTIVE")
+        .mockResolvedValueOnce("REVOKED"),
     });
 
     const result = await executeGatewayAction({
@@ -101,14 +102,14 @@ describe("Gateway execution service", () => {
       reason: "MANDATE_REVOKED",
     });
 
-    expect(dependencies.getRevocationState).toHaveBeenCalledTimes(2);
+    expect(dependencies.getMandateStatus).toHaveBeenCalledTimes(2);
     expect(dependencies.executeAction).not.toHaveBeenCalled();
   });
 
   it("fails closed if the final revocation check throws", async () => {
     const dependencies = makeDependencies({
-      getRevocationState: vi.fn()
-        .mockResolvedValueOnce(false)
+      getMandateStatus: vi.fn()
+        .mockResolvedValueOnce("ACTIVE")
         .mockRejectedValueOnce(new Error("RPC unavailable")),
     });
 
@@ -120,7 +121,7 @@ describe("Gateway execution service", () => {
 
     expect(result).toEqual({
       status: "DENIED",
-      reason: "FINAL_REVOCATION_CHECK_FAILED",
+      reason: "MANDATE_STATUS_UNAVAILABLE",
     });
 
     expect(dependencies.executeAction).not.toHaveBeenCalled();
@@ -128,9 +129,9 @@ describe("Gateway execution service", () => {
 
   it("fails closed if the final revocation response is invalid", async () => {
     const dependencies = makeDependencies({
-      getRevocationState: vi.fn()
-        .mockResolvedValueOnce(false)
-        .mockResolvedValueOnce("false"),
+      getMandateStatus: vi.fn()
+        .mockResolvedValueOnce("ACTIVE")
+        .mockResolvedValueOnce("false" as never),
     });
 
     const result = await executeGatewayAction({
@@ -141,7 +142,7 @@ describe("Gateway execution service", () => {
 
     expect(result).toEqual({
       status: "DENIED",
-      reason: "INVALID_FINAL_REVOCATION_STATE",
+      reason: "INVALID_MANDATE_STATUS",
     });
 
     expect(dependencies.executeAction).not.toHaveBeenCalled();

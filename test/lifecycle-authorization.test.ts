@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   Wallet,
+  getAddress,
   TypedDataEncoder,
   keccak256,
   toUtf8Bytes,
@@ -37,6 +38,7 @@ const types = {
 const mandate = {
   id: "mandate-001",
   ownerAddress: "0x0000000000000000000000000000000000000001",
+  agentAddress: "0x0000000000000000000000000000000000000003",
   agentId: "agent-001",
   allowedActions: ["github.issue.create"],
   deniedActions: ["github.repository.delete"],
@@ -241,6 +243,58 @@ describe("Mandate lifecycle authorization", () => {
 
     expect(computeMandateHash(changed))
       .not.toBe(computeMandateHash(mandate));
+  });
+
+  it("changes the hash when the agent address changes", () => {
+    const changed = {
+      ...mandate,
+      agentAddress: "0x0000000000000000000000000000000000000004",
+    };
+
+    expect(computeMandateHash(changed))
+      .not.toBe(computeMandateHash(mandate));
+  });
+
+  it("normalizes the agent address before hashing", () => {
+    const checksummed = getAddress(
+      "0x5b38da6a701c568545dcfcb03fcb875f56beddc4"
+    );
+
+    expect(computeMandateHash({
+      ...mandate,
+      agentAddress: checksummed,
+    })).toBe(computeMandateHash({
+      ...mandate,
+      agentAddress: checksummed.toLowerCase(),
+    }));
+  });
+
+  it("changes the hash when any immutable mandate field changes", () => {
+    const variants = [
+      { ...mandate, id: "mandate-002" },
+      {
+        ...mandate,
+        ownerAddress: "0x0000000000000000000000000000000000000002",
+      },
+      {
+        ...mandate,
+        agentAddress: "0x0000000000000000000000000000000000000004",
+      },
+      { ...mandate, agentId: "agent-002" },
+      { ...mandate, allowedActions: ["github.issue.edit"] },
+      { ...mandate, deniedActions: ["github.issue.create"] },
+      { ...mandate, allowedResources: ["other/repo"] },
+      {
+        ...mandate,
+        requiresApprovalActions: ["github.issue.create"],
+      },
+      { ...mandate, expiresAt: mandate.expiresAt + 1 },
+    ];
+
+    for (const changed of variants) {
+      expect(computeMandateHash(changed))
+        .not.toBe(computeMandateHash(mandate));
+    }
   });
 
   it("rejects revoked mandates when computing a creation hash", () => {

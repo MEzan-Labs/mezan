@@ -73,6 +73,7 @@ describe("MandateLifecycleService", () => {
     return {
       id: "mandate-service-001",
       ownerAddress: owner.address,
+      agentAddress: "0x0000000000000000000000000000000000000003",
       agentId: "agent-001",
       allowedActions: ["github.issue.create"],
       deniedActions: ["github.repository.delete"],
