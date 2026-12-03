@@ -1,4 +1,4 @@
-// Public API surface of the HARBOR gateway.
+// Public API surface of the MEzan gateway.
 //
 // Only the authenticated entry point is exported for execution. The policy
 // and execution services (evaluateGatewayRequest, executeGatewayAction) take

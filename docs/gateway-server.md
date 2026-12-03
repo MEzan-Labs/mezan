@@ -6,7 +6,6 @@ transaction.
 
 ## Run
 
-    # package.json (add yourself): "gateway": "tsx src/server/main.ts"
     MEZAN_... npm run gateway
 
 ## Endpoints

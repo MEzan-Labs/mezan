@@ -66,7 +66,7 @@ async function main(): Promise<void> {
   process.on("SIGTERM", () => void shutdown("SIGTERM"));
 
   await app.listen({ host: config.host, port: config.port });
-  console.error(`harbor gateway listening on ${config.host}:${config.port} (authorization only)`);
+  console.error(`mezan gateway listening on ${config.host}:${config.port} (authorization only)`);
 }
 
 main().catch(() => {

@@ -1,5 +1,5 @@
 {
-  "name": "harbor-agent-authorization",
+  "name": "mezan-agent-authorization",
   "version": "1.0.0",
   "description": "A MetaEarth-native protocol for task-bound AI agent authorization, enforcement, revocation, and verifiable execution evidence.",
   "main": "index.js",
