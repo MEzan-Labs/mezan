@@ -23,7 +23,7 @@ const agent = Wallet.createRandom();
 let dir: string;
 
 beforeEach(() => {
-  dir = mkdtempSync(join(tmpdir(), "harbor-gateway-"));
+  dir = mkdtempSync(join(tmpdir(), "mezan-gateway-"));
 });
 
 afterEach(() => {
@@ -32,7 +32,7 @@ afterEach(() => {
 
 function config(overrides: Record<string, string> = {}): GatewayConfig {
   return loadConfig({
-    MEZAN_GATEWAY_AUDIENCE: "harbor-gateway-test",
+    MEZAN_GATEWAY_AUDIENCE: "mezan-gateway-test",
     MEZAN_MANDATE_DB: join(dir, "mandates.db"),
     MEZAN_APPROVAL_NONCE_DB: join(dir, "approval.db"),
     MEZAN_AGENT_NONCE_DB: join(dir, "agent.db"),

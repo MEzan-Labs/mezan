@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { ConfigError, loadConfig } from "../src/server/config.js";
 
 const VALID: Record<string, string> = {
-  MEZAN_GATEWAY_AUDIENCE: "harbor-gateway-local",
+  MEZAN_GATEWAY_AUDIENCE: "mezan-gateway-local",
   MEZAN_MANDATE_DB: "/data/mandates.db",
   MEZAN_APPROVAL_NONCE_DB: "/data/approval-nonces.db",
   MEZAN_AGENT_NONCE_DB: "/data/agent-nonces.db",

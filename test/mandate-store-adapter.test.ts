@@ -12,7 +12,7 @@ import { executeGatewayAction } from "../src/gateway/execution-service.js";
 const NOW = 1_900_000_000_000;
 
 const domain = {
-  name: "HARBOR Agent Authorization",
+  name: "MEzan Agent Authorization",
   version: "1",
   chainId: 31337,
 };

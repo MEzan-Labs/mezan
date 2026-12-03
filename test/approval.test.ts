@@ -11,7 +11,7 @@ const owner = Wallet.createRandom();
 const attacker = Wallet.createRandom();
 
 const domain: ApprovalDomain = {
-  name: "HARBOR Agent Authorization",
+  name: "MEzan Agent Authorization",
   version: "1",
   chainId: 31337
 };

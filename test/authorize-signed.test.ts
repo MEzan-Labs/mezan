@@ -9,10 +9,10 @@ import { getAgentRequestTypes, type AgentNonceConsumer, type AgentRequestDomain 
 import type { ApprovalNonceStore } from "../src/identity/nonce-store.js";
 
 const NOW = 1_800_000_000_000;
-const AUDIENCE = "harbor-gateway-test";
+const AUDIENCE = "mezan-gateway-test";
 
 const AGENT_DOMAIN: AgentRequestDomain = {
-  name: "HARBOR Agent Request",
+  name: "MEzan Agent Request",
   version: "1",
   chainId: 31337,
   verifyingContract: "0x0000000000000000000000000000000000000099",
@@ -59,7 +59,7 @@ function makeDeps(statuses: MandateStatus[] = []) {
   const deps = {
     getMandate: vi.fn(async () => ({ ...mandate })),
     getMandateStatus: vi.fn(async (): Promise<MandateStatus> => queue.shift() ?? "ACTIVE"),
-    approvalDomain: { name: "HARBOR Test", version: "1", chainId: 31337 },
+    approvalDomain: { name: "MEzan Test", version: "1", chainId: 31337 },
     nonceStore: { consume: () => "CONSUMED" } as unknown as ApprovalNonceStore,
     now: vi.fn(() => NOW),
     executeAction: vi.fn(async (_a: GatewayAction) => ({ ok: true })),

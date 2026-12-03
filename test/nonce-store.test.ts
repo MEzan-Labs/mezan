@@ -13,7 +13,7 @@ function withDatabase(
   run: (path: string) => void
 ): void {
   const directory = mkdtempSync(
-    join(tmpdir(), "harbor-nonce-")
+    join(tmpdir(), "mezan-nonce-")
   );
   const path = join(directory, "test.db");
 
@@ -191,7 +191,7 @@ describe("Approval nonce store", () => {
 
     await new Promise<void>((resolve, reject) => {
       const directory = mkdtempSync(
-        join(tmpdir(), "harbor-race-")
+        join(tmpdir(), "mezan-race-")
       );
 
       const path = join(directory, "test.db");

@@ -178,7 +178,7 @@ try {
   console.log("Chain ID:", Number(network.chainId));
 
   // 1. Owner signs a registration.
-  const mandateId = "harbor-test-mandate-001";
+  const mandateId = "mezan-test-mandate-001";
   const mandateHash = makeMandateHash("immutable mandate definition");
   const deploymentBlock = await provider.getBlock("latest");
   const mandateExpiry = BigInt(deploymentBlock.timestamp * 1000 + 3_600_000);

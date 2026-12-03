@@ -18,7 +18,7 @@ const TOL = AGENT_CLOCK_ROLLBACK_TOLERANCE_MS;
 const agent = "0x5b38da6a701c568545dcfcb03fcb875f56beddc4";
 
 function withDatabase(run: (path: string) => void): void {
-  const directory = mkdtempSync(join(tmpdir(), "harbor-agent-nonce-"));
+  const directory = mkdtempSync(join(tmpdir(), "mezan-agent-nonce-"));
 
   try {
     run(join(directory, "test.db"));
@@ -543,7 +543,7 @@ describe("AgentNonceStore", () => {
     }
 
     concurrent("lets exactly one of several racing processes consume the same nonce", { timeout: 120_000 }, async () => {
-      const dir = mkdtempSync(join(tmpdir(), "harbor-agent-race-"));
+      const dir = mkdtempSync(join(tmpdir(), "mezan-agent-race-"));
 
       try {
         const path = join(dir, "race.db");
@@ -573,7 +573,7 @@ describe("AgentNonceStore", () => {
     });
 
     concurrent("consumes distinct nonces from racing processes and keeps the maximum high-water mark", { timeout: 120_000 }, async () => {
-      const dir = mkdtempSync(join(tmpdir(), "harbor-agent-race-"));
+      const dir = mkdtempSync(join(tmpdir(), "mezan-agent-race-"));
 
       try {
         const path = join(dir, "race.db");

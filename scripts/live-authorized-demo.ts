@@ -21,7 +21,7 @@
  * printed or written.
  *
  * Run (env sourced first):
- *   set -a; . ~/harbor-gateway.env; set +a
+ *   set -a; . <your gateway env file>; set +a
  *   npx tsx scripts/live-authorized-demo.ts            # preflight only
  *   npx tsx scripts/live-authorized-demo.ts --broadcast
  *   npx tsx scripts/live-authorized-demo.ts --broadcast --with-revoke
@@ -139,7 +139,7 @@ async function runInner(dir: string, state: RunState, handles: Handles): Promise
   if (!fs.existsSync(ABI_FILE)) throw new Error("Contract ABI missing.");
 
   // Isolated temporary databases (directory created and removed by main()):
-  // the demo can never touch ~/harbor-data.
+  // the demo can never touch your real databases.
   const mandateDb = path.join(dir, "mandates.db");
   const approvalNonceDb = path.join(dir, "approval-nonces.db");
   const agentNonceDb = path.join(dir, "agent-nonces.db");

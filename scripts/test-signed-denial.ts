@@ -1,6 +1,6 @@
 // Throwaway-wallet integration check for the authorization gateway.
 //
-//   cd ~/harbor-agent-authorization
+//   cd <repo root>
 //   (set -a; . "$HOME/<your gateway env file>"; set +a; npx tsx scripts/test-signed-denial.ts)
 //
 // What it does (read-only against the chain):
@@ -30,7 +30,7 @@ import { loadConfig } from "../src/server/config.js";
 import { createTokenBucket } from "../src/server/rate-limiter.js";
 import { createGatewayRuntime } from "../src/server/runtime.js";
 
-const dir = mkdtempSync(join(tmpdir(), "harbor-signed-denial-"));
+const dir = mkdtempSync(join(tmpdir(), "mezan-signed-denial-"));
 let failures = 0;
 
 function check(label: string, ok: boolean, detail: string): void {

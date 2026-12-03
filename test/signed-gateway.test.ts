@@ -16,16 +16,16 @@ import {
 import type { ApprovalNonceStore } from "../src/identity/nonce-store.js";
 
 const NOW = 1_800_000_000_000;
-const AUDIENCE = "harbor-gateway-test";
+const AUDIENCE = "mezan-gateway-test";
 
 const AGENT_DOMAIN: AgentRequestDomain = {
-  name: "HARBOR Agent Request",
+  name: "MEzan Agent Request",
   version: "1",
   chainId: 31337,
   verifyingContract: "0x0000000000000000000000000000000000000099",
 };
 
-const APPROVAL_DOMAIN = { name: "HARBOR Test", version: "1", chainId: 31337 };
+const APPROVAL_DOMAIN = { name: "MEzan Test", version: "1", chainId: 31337 };
 
 const OWNER_TYPES: Record<string, TypedDataField[]> = {
   OwnerApproval: [
@@ -413,7 +413,7 @@ describe("executeSignedRequest", () => {
     it.each([
       ["missing", undefined],
       ["empty", ""],
-      ["padded", " harbor-gateway-test"],
+      ["padded", " mezan-gateway-test"],
       ["not a string", 7],
     ])("denies every request when the audience is %s", async (_name, gatewayAudience) => {
       const { deps, agentNonces } = makeDeps({ gatewayAudience });

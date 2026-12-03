@@ -18,10 +18,10 @@ import { AgentNonceStore } from "../src/identity/agent-nonce-store.js";
 
 const NOW = 1_800_000_000_000;
 const HASH = "0x" + "ab".repeat(32);
-const AUDIENCE = "harbor-gateway-test";
+const AUDIENCE = "mezan-gateway-test";
 
 const DOMAIN: AgentRequestDomain = {
-  name: "HARBOR Agent Request",
+  name: "MEzan Agent Request",
   version: "1",
   chainId: 31337,
   verifyingContract: "0x0000000000000000000000000000000000000099",
@@ -225,7 +225,7 @@ describe("agent request authentication", () => {
 
   describe("domain and type separation", () => {
     it.each([
-      ["name", { name: "HARBOR Agent Authorization" }],
+      ["name", { name: "MEzan Agent Authorization" }],
       ["version", { version: "2" }],
       ["chain id", { chainId: 400 }],
       ["verifying contract", { verifyingContract: "0x0000000000000000000000000000000000000098" }],
@@ -301,10 +301,10 @@ describe("agent request authentication", () => {
       ["not a string", 42],
       ["empty", ""],
       ["blank", "  "],
-      ["padded with a space", " harbor-gateway-test"],
-      ["trailing newline", "harbor-gateway-test\n"],
-      ["containing a space", "harbor gateway"],
-      ["non-ASCII", "harbor-gatewaу"],
+      ["padded with a space", " mezan-gateway-test"],
+      ["trailing newline", "mezan-gateway-test\n"],
+      ["containing a space", "mezan gateway"],
+      ["non-ASCII", "mezan-gatewaу"],
       ["too long", "a".repeat(129)],
     ])("rejects a %s gateway audience", async (_name, audience) => {
       const store = fakeStore();
@@ -448,7 +448,7 @@ describe("agent request authentication", () => {
   describe("with the real nonce store", () => {
     function withStore(run: (store: AgentNonceStore) => Promise<void>) {
       return async () => {
-        const directory = mkdtempSync(join(tmpdir(), "harbor-agent-request-"));
+        const directory = mkdtempSync(join(tmpdir(), "mezan-agent-request-"));
         const store = new AgentNonceStore(join(directory, "nonces.db"));
 
         try {

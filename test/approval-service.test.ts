@@ -22,7 +22,7 @@ const owner = Wallet.createRandom();
 const attacker = Wallet.createRandom();
 
 const domain: ApprovalDomain = {
-  name: "HARBOR Agent Authorization",
+  name: "MEzan Agent Authorization",
   version: "1",
   chainId: 31337
 };
@@ -80,7 +80,7 @@ function withStore(
 ): () => Promise<void> {
   return async () => {
     const directory = mkdtempSync(
-      join(tmpdir(), "harbor-service-")
+      join(tmpdir(), "mezan-service-")
     );
     const path = join(directory, "test.db");
     const store = new ApprovalNonceStore(path);
@@ -200,7 +200,7 @@ describe("Integrated approval service", () => {
 
   it("fails closed when nonce storage is unavailable", async () => {
     const directory = mkdtempSync(
-      join(tmpdir(), "harbor-closed-")
+      join(tmpdir(), "mezan-closed-")
     );
     const path = join(directory, "test.db");
     const store = new ApprovalNonceStore(path);
