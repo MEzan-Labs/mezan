@@ -110,6 +110,10 @@ The three database paths must differ. The full variable list, endpoints and stat
 codes are in [docs/gateway-server.md](docs/gateway-server.md). Startup checks the
 chain ID and the registry's runtime-code hash and exits if either is wrong.
 
+## Protected API demo
+
+`examples/protected-api/` is a small separate app that releases mock customer notes only after the gateway's verified decision is `AUTHORIZED` for the exact action `demo.notes.read` and resource `demo:customer-notes`. It protects a fake local resource, not a real third-party API, and the gateway server itself is unchanged. Run it with `npm run demo:protected-api`. Details: [docs/protected-api-demo.md](docs/protected-api-demo.md).
+
 ## Security properties
 
 - Agent identity comes from an EIP-712 signature checked against the mandate's `agentAddress`.

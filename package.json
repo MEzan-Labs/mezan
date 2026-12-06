@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test:contract": "npm run compile:contract && node scripts/test-contract.mjs",
     "compile:contract": "node scripts/compile-contract.mjs",
-    "gateway": "tsx src/server/main.ts"
+    "gateway": "tsx src/server/main.ts",
+    "demo:protected-api": "tsx examples/protected-api/main.ts"
   },
   "keywords": [],
   "author": "",
