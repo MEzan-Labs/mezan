@@ -274,6 +274,17 @@ describe("documented status table matches the gateway", () => {
       await app.close();
     }
     {
+      const { app } = makeApp(async () => AUTHORIZED);
+      const r = await app.inject({
+        method: "POST",
+        url: "/v1/authorize",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        payload: "a=b",
+      });
+      observed.push([r.statusCode, r.json().reason]);
+      await app.close();
+    }
+    {
       const { app } = makeApp(async () => AUTHORIZED, { burst: 1 });
       await app.inject({ method: "POST", url: "/v1/authorize", headers: json, payload: "{}" });
       const r = await app.inject({ method: "POST", url: "/v1/authorize", headers: json, payload: "{}" });
@@ -289,7 +300,7 @@ describe("documented status table matches the gateway", () => {
       await app.close();
     }
 
-    expect(observed.map(([http]) => http).sort()).toEqual([400, 404, 413, 429, 500]);
+    expect(observed.map(([http]) => http).sort()).toEqual([400, 404, 413, 415, 429, 500]);
 
     for (const [http, reason] of observed) {
       expect(transport(http, reason)).toBe(true);
@@ -297,6 +308,47 @@ describe("documented status table matches the gateway", () => {
 
     // Every documented transport error was actually observed.
     expect(doc.responses.transportErrors.length).toBe(observed.length);
+  });
+
+  it("every response to odd input is an exact documented pair", async () => {
+    const doc = buildDiscoveryDocument(config());
+
+    const documentedError = (http: number, reason: string) =>
+      doc.responses.transportErrors.some((e) => e.http === http && e.reason === reason);
+
+    const documentedOutcome = (http: number, status: string) =>
+      doc.responses.authorizationOutcomes.some((o) => o.http.includes(http) && o.status === status);
+
+    const form = { "content-type": "application/x-www-form-urlencoded" };
+    const cases: Array<
+      [string, "GET" | "POST", string, Record<string, string>, string | undefined, number, string, string | undefined]
+    > = [
+      ["form-encoded body", "POST", "/v1/authorize", form, "a=b", 415, "ERROR", "BAD_REQUEST"],
+      ["no content-type", "POST", "/v1/authorize", {}, "{}", 415, "ERROR", "BAD_REQUEST"],
+      ["empty json body", "POST", "/v1/authorize", json, "", 400, "ERROR", "BAD_REQUEST"],
+      ["malformed json", "POST", "/v1/authorize", json, "{x", 400, "ERROR", "BAD_REQUEST"],
+      ["json array", "POST", "/v1/authorize", json, "[]", 403, "DENIED", undefined],
+      ["GET on authorize", "GET", "/v1/authorize", {}, undefined, 404, "ERROR", "NOT_FOUND"],
+      ["unknown path", "GET", "/nope", {}, undefined, 404, "ERROR", "NOT_FOUND"],
+    ];
+
+    for (const [name, method, url, headers, payload, http, status, reason] of cases) {
+      const { app } = makeApp(async () => ({ status: "DENIED", reason: "PROBE" }));
+      const response = await app.inject({ method, url, headers, payload });
+      const body = response.json();
+
+      expect([name, response.statusCode, body.status]).toEqual([name, http, status]);
+
+      if (body.status === "ERROR") {
+        expect(reason).toBeDefined();
+        expect([name, body.reason]).toEqual([name, reason]);
+        expect([name, documentedError(response.statusCode, body.reason)]).toEqual([name, true]);
+      } else {
+        expect([name, documentedOutcome(response.statusCode, body.status)]).toEqual([name, true]);
+      }
+
+      await app.close();
+    }
   });
 });
 

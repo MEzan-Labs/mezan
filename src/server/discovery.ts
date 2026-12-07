@@ -117,6 +117,7 @@ export function buildDiscoveryDocument(config: GatewayConfig): DiscoveryDocument
         { http: 400, status: "ERROR", reason: "BAD_REQUEST" },
         { http: 404, status: "ERROR", reason: "NOT_FOUND" },
         { http: 413, status: "ERROR", reason: "PAYLOAD_TOO_LARGE" },
+        { http: 415, status: "ERROR", reason: "BAD_REQUEST" },
         { http: 429, status: "ERROR", reason: "RATE_LIMITED" },
         { http: 500, status: "ERROR", reason: "INTERNAL_ERROR" },
       ],

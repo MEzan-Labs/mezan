@@ -16,7 +16,7 @@ transaction.
 
 Responses: 200 AUTHORIZED; 400 DENIED (malformed, missing auth, bad params);
 403 DENIED; 503 UNAVAILABLE (chain read, clock, lookup, policy failure);
-413 too large; 429 rate limited (global bucket, default 20/s burst 40);
+413 too large; 415 unsupported or missing content type; 429 rate limited (global bucket, default 20/s burst 40);
 500 opaque internal error. If UNAVAILABLE follows a verified signature (for
 example the final chain read failed) that nonce is already spent: sign again.
 
@@ -64,4 +64,4 @@ Only an allowlist of public values is published. Host, port, RPC URL, database p
 
 The gateway binds to `127.0.0.1` only, so the document is visible locally, not on the internet.
 
-Clients must treat any response other than HTTP 200 with `status: "AUTHORIZED"` as no access. Authorization outcomes use `{status, reason}` (200 AUTHORIZED, 400/403 DENIED, 503 UNAVAILABLE). Transport errors use `{status: "ERROR", reason}` (400 BAD_REQUEST, 404 NOT_FOUND, 413 PAYLOAD_TOO_LARGE, 429 RATE_LIMITED with `retry-after`, 500 INTERNAL_ERROR).
+Clients must treat any response other than HTTP 200 with `status: "AUTHORIZED"` as no access. Authorization outcomes use `{status, reason}` (200 AUTHORIZED, 400/403 DENIED, 503 UNAVAILABLE). Transport errors use `{status: "ERROR", reason}` (400 BAD_REQUEST, 404 NOT_FOUND, 413 PAYLOAD_TOO_LARGE, 415 BAD_REQUEST (unsupported or missing content type), 429 RATE_LIMITED with `retry-after`, 500 INTERNAL_ERROR).
