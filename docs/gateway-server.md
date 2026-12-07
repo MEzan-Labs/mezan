@@ -12,6 +12,7 @@ transaction.
 
 - `POST /v1/authorize` - body is the signed request (`agentAuth.nonce` as a decimal string).
 - `GET /health` - liveness only. No RPC, database or mandate access.
+- `GET /.well-known/mezan` - static discovery document (see Discovery below). No RPC, database, mandate or authorization access.
 
 Responses: 200 AUTHORIZED; 400 DENIED (malformed, missing auth, bad params);
 403 DENIED; 503 UNAVAILABLE (chain read, clock, lookup, policy failure);
@@ -54,3 +55,13 @@ the databases; a second signal forces exit.
 - Localhost binding is a network control, not authentication of callers.
 - The import-boundary test is a static source check, not a security boundary.
 - Nonce uniqueness holds only for processes sharing the same nonce database file.
+
+## Discovery
+
+`GET /.well-known/mezan` returns a static JSON description of this gateway for integrators: the audience, the chain and registry, the EIP-712 domain and the field list an agent must sign, the request body shape, the endpoints, and the HTTP status table. The document is built once at startup from the validated configuration. Serving it needs no chain, database or authorization access, it is not rate limited (like `/health`), and it grants no authority.
+
+Only an allowlist of public values is published. Host, port, RPC URL, database paths, rate limits, body limit and timeouts are never included.
+
+The gateway binds to `127.0.0.1` only, so the document is visible locally, not on the internet.
+
+Clients must treat any response other than HTTP 200 with `status: "AUTHORIZED"` as no access. Authorization outcomes use `{status, reason}` (200 AUTHORIZED, 400/403 DENIED, 503 UNAVAILABLE). Transport errors use `{status: "ERROR", reason}` (400 BAD_REQUEST, 404 NOT_FOUND, 413 PAYLOAD_TOO_LARGE, 429 RATE_LIMITED with `retry-after`, 500 INTERNAL_ERROR).

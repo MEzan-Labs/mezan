@@ -1,6 +1,7 @@
 import Fastify, { type FastifyInstance } from "fastify";
 
 import type { AuthorizationResult } from "../gateway/execution-service.js";
+import type { DiscoveryDocument } from "./discovery.js";
 import type { TokenBucket } from "./rate-limiter.js";
 
 /**
@@ -16,6 +17,8 @@ export interface GatewayAppOptions {
   authorize: (request: unknown) => Promise<AuthorizationResult>;
   limiter: TokenBucket;
   bodyLimitBytes: number;
+  /** When set, serves it at GET /.well-known/mezan. Static: no chain, database or authorize access. */
+  discovery?: DiscoveryDocument;
 }
 
 const BAD_REQUEST = new Set(["INVALID_GATEWAY_REQUEST", "INVALID_PARAMS", "AGENT_AUTH_REQUIRED"]);
@@ -81,6 +84,13 @@ export function buildGatewayApp(options: GatewayAppOptions): FastifyInstance {
 
   // Liveness only. Deliberately no RPC, database or mandate access.
   app.get("/health", async () => ({ status: "ok" }));
+
+  if (options.discovery !== undefined) {
+    const discovery = options.discovery;
+
+    // Static public description. Deliberately no limiter, authorize or chain access.
+    app.get("/.well-known/mezan", async () => discovery);
+  }
 
   app.post(
     "/v1/authorize",

@@ -1,6 +1,7 @@
 import { buildGatewayApp } from "./app.js";
 import { ConfigError, loadConfig, type GatewayConfig } from "./config.js";
 import { createTokenBucket } from "./rate-limiter.js";
+import { buildDiscoveryDocument } from "./discovery.js";
 import { createGatewayRuntime } from "./runtime.js";
 
 async function main(): Promise<void> {
@@ -32,6 +33,7 @@ async function main(): Promise<void> {
     authorize: (request) => runtime.authorize(request),
     limiter: createTokenBucket(config.rateLimit),
     bodyLimitBytes: config.bodyLimitBytes,
+    discovery: buildDiscoveryDocument(config),
   });
 
   let shuttingDown = false;
