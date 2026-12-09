@@ -112,7 +112,7 @@ chain ID and the registry's runtime-code hash and exits if either is wrong.
 
 ## Protected API demo
 
-`examples/protected-api/` is a small separate app that releases mock customer notes only after the gateway's verified decision is `AUTHORIZED` for the exact action `demo.notes.read` and resource `demo:customer-notes`. It protects a fake local resource, not a real third-party API, and the gateway server itself is unchanged. Run it with `npm run demo:protected-api`. Details: [docs/protected-api-demo.md](docs/protected-api-demo.md).
+`examples/protected-api/` is a small separate app that releases mock customer notes only after the gateway's verified decision is `AUTHORIZED` for the exact action `demo.notes.read` and resource `demo:customer-notes`. It protects a fake local resource, not a real third-party API, and the gateway server itself is unchanged. Run it with `npm run demo:protected-api`. Details: [docs/protected-api-demo.md](docs/protected-api-demo.md). A live testnet run of the full lifecycle is recorded in [docs/testnet-verification.md](docs/testnet-verification.md), section 3c. The demo calls the app in-process over a local mock resource; it does not expose a public API.
 
 ## Security properties
 

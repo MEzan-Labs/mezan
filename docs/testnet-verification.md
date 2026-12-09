@@ -59,6 +59,46 @@ on their own one hour after creation.
 | `mezan-demo-b66176ca-b755-4b69-8217-fa4a469980f0` | `0x718206a842a5fbedb32e689e80fb37e042ead823b25d6e7ce7fedbebf4923507` | 5559236 | 123358 |
 | `mezan-demo-75148e5c-eec8-4300-8425-2debce1ec048` | `0x761acd6601186397ca605108527503f8e7f9a09e290934660bf32838875db694` | 5559831 | 123338 |
 
+### 3c. Protected API lifecycle run (2026-12-09, `scripts/live-protected-api-demo.ts --broadcast --with-revoke`)
+
+The mock customer-notes API (`examples/protected-api`) was driven in-process through
+the real gateway runtime, in front of a fixed local mock resource. It is not a public
+API. Chain state was read from the registry over RPC; the two transactions below were
+sent from the owner wallet.
+
+| Step | Result |
+|---|---|
+| Mandate ID | `mezan-notes-88507851-3951-4111-99fc-63e9db32df27` |
+| Mandate hash | `0xdb4ac03123bfba7eb7914fd6fa67c9861b530c982b2839d5c14997167af4b569` |
+| Action / resource | `demo.notes.read` / `demo:customer-notes` |
+| On-chain CREATE | `0xaab514ac7c0cdb412f60bdded478e52a36630979f66df1568edc5453cc6e23b4` (receipt status 1, block 5750346, record verified, active) |
+| Signed agent request | HTTP 200 AUTHORIZED, mock notes returned |
+| Same request replayed | HTTP 403 DENIED, `AGENT_REQUEST_ALREADY_USED`, no notes |
+| On-chain REVOKE | `0xf487884899a7522f8904cba008ae90fe737fb45283a95b54ba347cb5fa7d0bb8` (receipt status 1, block 5750358, revoked true, active false) |
+| Fresh signed request after revoke | HTTP 403 DENIED, `MANDATE_REVOKED`, no notes |
+
+The data reader was called exactly once. The local SQLite record was deliberately left
+unchanged, so the last result shows the chain overriding the local database.
+
+| Transaction | Gas estimate (before send) | Gas used | Effective price | Actual fee |
+|---|---|---|---|---|
+| CREATE | 123368 | 123350 | 7 wei | 863450 wei |
+| REVOKE | 64213 | 64213 | 7 wei | 449491 wei |
+
+Both transactions were EIP-1559 with a 14 wei fee cap and a gas limit of the estimate
+plus 25%. Total actual fees: 1,312,941 wei. Estimates are shown for comparison only;
+the gas used and fees come from the receipts.
+
+Independent check: a separate read-only script re-read both receipts and the registry
+after the run. Chain ID 400; both receipts status 1 from the owner to the registry;
+calldata decodes to `registerMandate` and `revokeMandate` for the mandate ID above;
+effective price within the fee cap; registry state revoked true and active false; the
+recorded API outcomes match.
+
+Before sending, the script's preflight and a local rehearsal (temporary databases,
+injected ACTIVE status) passed. The rehearsal is a code check, not on-chain evidence;
+the evidence is the two transactions and the registry state above.
+
 ## 4. What this does and does not show
 
 Shown:
