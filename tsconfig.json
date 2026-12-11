@@ -10,5 +10,5 @@
     "forceConsistentCasingInFileNames": true,
     "types": ["node", "vitest/globals"]
   },
-  "include": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts", "scripts/live-protected-api-demo.ts"]
+  "include": ["src/**/*.ts", "test/**/*.ts", "examples/**/*.ts", "scripts/live-protected-api-demo.ts", "scripts/list-agents.ts"]
 }
