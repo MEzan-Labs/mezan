@@ -1,7 +1,7 @@
 # MEzan
 
-An owner-signed, on-chain-anchored authorization layer for AI agents, built on
-MetaEarth.
+AI Agent Authorization Protocol: an owner-signed, on-chain-anchored authorization
+layer for AI agents, built on MetaEarth.
 
 An agent acts only under a **mandate** that its owner signed: which agent, which
 actions, which resources, until when. The mandate's hash is registered on the
@@ -51,6 +51,15 @@ await p.destroy();
 '
 ```
 
+A second full lifecycle ran on 2026-12-09 through the protected API demo
+(`scripts/live-protected-api-demo.ts --broadcast --with-revoke`, owner only, like
+the demo below): CREATE `0xaab514ac7c0cdb412f60bdded478e52a36630979f66df1568edc5453cc6e23b4`
+(block 5750346), AUTHORIZED, replay denied (AGENT_REQUEST_ALREADY_USED), REVOKE
+`0xf487884899a7522f8904cba008ae90fe737fb45283a95b54ba347cb5fa7d0bb8` (block 5750358),
+then a fresh signed request denied (MANDATE_REVOKED). The receipt example above is
+from the first run (2026-11-28). Both runs are in docs/testnet-verification.md
+(sections 3a and 3c).
+
 ## Run it yourself
 
 Requires Node.js. The install, typecheck, test and integration-check commands do not broadcast transactions. Only the owner-only live demo with `--broadcast` sends transactions.
@@ -58,7 +67,7 @@ Requires Node.js. The install, typecheck, test and integration-check commands do
 ```bash
 npm install
 npm run typecheck
-npm test            # 363 tests across 26 files at the time of writing
+npm test            # 468 tests across 33 files at the time of writing
 ```
 
 **Read-only integration check** (throwaway in-memory wallet, temporary databases,
@@ -114,6 +123,60 @@ chain ID and the registry's runtime-code hash and exits if either is wrong.
 
 `examples/protected-api/` is a small separate app that releases mock customer notes only after the gateway's verified decision is `AUTHORIZED` for the exact action `demo.notes.read` and resource `demo:customer-notes`. It protects a fake local resource, not a real third-party API, and the gateway server itself is unchanged. Run it with `npm run demo:protected-api`. Details: [docs/protected-api-demo.md](docs/protected-api-demo.md). A live testnet run of the full lifecycle is recorded in [docs/testnet-verification.md](docs/testnet-verification.md), section 3c. The demo calls the app in-process over a local mock resource; it does not expose a public API.
 
+## Agent client
+
+`examples/agent-client/` is a small example client an AI agent can use to ask the
+gateway for a decision. It signs each request with **the agent's own key** (it never
+sees the owner's key), builds the EIP-712 `AgentRequest`, and sends it to
+`POST /v1/authorize`. The caller pins the audience, chain ID and registry address it
+expects; if the gateway's discovery document differs, the client refuses to sign.
+`authorized` is true only for HTTP 200 with status AUTHORIZED. The client and gateway
+only decide; the protected application acts, and only after AUTHORIZED.
+
+```bash
+npx tsx examples/agent-client/main.ts    # local demo, ends with DEMO PASSED
+```
+
+The local demo runs the real gateway with a throwaway owner, agent and mandate, but
+the chain check is injected. It shows the client and the gateway's decisions, not
+on-chain evidence. Details: examples/agent-client/README.md.
+
+## Owner view: list authorized agents
+
+A read-only command for an owner to see which agents hold mandates in the local
+store, and what the chain says about each one right now.
+
+```bash
+(set -a; . ./mezan-gateway.env; set +a; npx tsx scripts/list-agents.ts --owner 0xYourOwnerAddress)
+```
+
+Replace `0xYourOwnerAddress` with the owner's address (a placeholder, not a real one).
+Optional flags: `--db PATH`, `--limit N` (1-200) and `--json`.
+
+It reads `MEZAN_RPC_URL` (required), `MEZAN_MANDATE_DB` (or `--db`), and optionally
+`MEZAN_ALLOW_PLAINTEXT_RPC` and `MEZAN_RPC_TIMEOUT_MS`. It needs no keys, sends no
+transactions and writes nothing to the mandate database (SQLite may create empty
+`-wal`/`-shm` files next to it). Chain ID, registry and runtime hash are the pinned
+testnet values.
+
+- Chain status is the headline: ACTIVE, REVOKED, EXPIRED, NOT_FOUND, MISMATCH or
+  UNKNOWN (chain status unavailable). A failed read is never shown as ACTIVE.
+- The local record is shown separately. A disagreement is flagged, for example a
+  mandate revoked locally but still active on chain.
+- Scope: it lists mandates recorded in the local store for that owner. It does not
+  enumerate every on-chain mandate, and SQLite may silently omit records if the
+  database or its WAL file is damaged.
+- The agent ID is a label the owner chose; it is not verified.
+- Exit codes: 0 every lookup completed (statuses can be ACTIVE, REVOKED, EXPIRED,
+  NOT_FOUND or MISMATCH), 2 usage error, 3 some row is UNKNOWN or unreadable,
+  4 setup failure (configuration or database).
+
+What was checked: against the real testnet registry, a seeded throwaway mandate
+returned NOT_FOUND, and an unreachable RPC returned UNKNOWN with exit 3. ACTIVE and
+REVOKED in this command are covered by automated tests with injected chain status
+and have not been run through it on a live mandate; the live lifecycle above shows
+the gateway reading both states from the chain.
+
 ## Security properties
 
 - Agent identity comes from an EIP-712 signature checked against the mandate's `agentAddress`.
@@ -154,8 +217,9 @@ kill "$GANACHE_PID"
 
 ## Repository layout
 
-- `src/` gateway, identity, mandates, MetaEarth adapter, server
+- `src/` gateway, identity, mandates, MetaEarth adapter, server, owner view
 - `contracts/` MandateRegistry
-- `scripts/` live demo, integration check, contract tooling
+- `scripts/` live demos, owner view (`list-agents`), integration check, contract tooling
+- `examples/` protected API demo, agent client
 - `test/` automated tests
-- `docs/` agent request authentication, gateway server, testnet verification
+- `docs/` agent request authentication, gateway server, protected API demo, testnet verification
