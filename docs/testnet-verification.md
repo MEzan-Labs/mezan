@@ -11,7 +11,7 @@ or on-chain receipts and events. No block numbers or gas figures are estimates.
 ## 1. Registry deployment
 
 - Transaction: `0xb61b7c1c79ada2b5fc038c932b8736a796aeb43884508f0a468a2fbd3b01852c`
-- Block: 5435786 (from `deployments/metaearth-testnet-400.json`)
+- Block: 5435786 (from the deployment transaction receipt)
 - Receipt: status 1; gas used: 785052
 
 ## 2. First live lifecycle test (`scripts/test-live-lifecycle.mjs`)
